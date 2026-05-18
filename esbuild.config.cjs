@@ -4,7 +4,7 @@ const pkg = require("./package.json");
 const versionDefine = { __APP_VERSION__: JSON.stringify(pkg.version) };
 
 async function main() {
-  // Library bundle: self-contained ESM for consumers
+  // Node bundle: self-contained ESM for Node.js consumers
   await build({
     entryPoints: ["src/index.ts"],
     outdir: "dist",
@@ -14,6 +14,19 @@ async function main() {
     sourcemap: true,
     splitting: false,
     external: [],
+    define: versionDefine,
+  });
+
+  // Browser bundle: ESM with Node builtins externalized
+  await build({
+    entryPoints: ["src/index.browser.ts"],
+    outdir: "dist",
+    bundle: true,
+    platform: "browser",
+    format: "esm",
+    sourcemap: true,
+    splitting: false,
+    external: ["node:*"],
     define: versionDefine,
   });
 
