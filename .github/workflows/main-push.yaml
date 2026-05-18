@@ -13,6 +13,7 @@ jobs:
       matrix:
         node-version: [20, 22, 24]
     concurrency:
+      group: ${{ github.workflow }}-${{ github.ref }}-${{ matrix.node-version }}
       cancel-in-progress: true
     permissions:
       contents: read
@@ -39,6 +40,7 @@ jobs:
       - run: mkdir -p coverage/site/badges/
 
       - name: Create Coverage Badges
+        if: matrix.node-version == 24
         uses: jaywcjlove/coverage-badges-cli@998665f7962b1a3935ba8c3e786171a99436e5d1
         with:
           style: flat
@@ -46,6 +48,7 @@ jobs:
           output: coverage/site/badges/badges.svg
 
       - name: Upload coverage artifact
+        if: matrix.node-version == 24
         uses: actions/upload-artifact@v4
         with:
           name: coverage-report
