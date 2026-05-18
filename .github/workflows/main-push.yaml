@@ -6,10 +6,6 @@ on:
       - "v*"
   workflow_dispatch:
 
-concurrency:
-  group: "pages"
-  cancel-in-progress: false
-
 jobs:
   test-and-build:
     runs-on: ubuntu-24.04
