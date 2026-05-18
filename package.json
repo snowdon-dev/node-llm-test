@@ -32,8 +32,8 @@
   },
   "license": "SEE LICENSE IN LICENSE",
   "bin": {
-    "node-llm-test": "dist/interface/cli.cjs",
-    "llmtest": "dist/interface/cli.cjs"
+    "node-llm-test": "dist/interface/cli.js",
+    "llmtest": "dist/interface/cli.js"
   },
   "exports": {
     ".": {

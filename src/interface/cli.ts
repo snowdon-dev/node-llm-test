@@ -14,7 +14,7 @@ import inquirer, { type Question } from "inquirer";
 import { finished } from "stream/promises";
 import { module_version } from "../config.js";
 import { IPuzzleResult, Puzzle, levelMax } from "..";
-import { getRandomSelection, getRandomWords } from "../app/getRandWords.js";
+import { getRandomSelection, getRandomWords } from "..";
 
 const debug = process.env.APP_DEBUG ? true : false;
 
