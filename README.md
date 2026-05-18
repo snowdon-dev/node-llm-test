@@ -355,7 +355,8 @@ async function run() {
   else if (answer.exact) {
     // the correct answer was provided
     return;
-  } else {
+  }
+  else {
     // the answer was not correct
     return;
   }
@@ -383,8 +384,7 @@ async function runInCycle() {
 Use the builder pattern to configure puzzles with a custom random source:
 
 ```javascript
-import { Puzzle, PuzzleBuilder } from "node-llm-test";
-import { RandomSource } from "node-llm-test/infra/random";
+import { Puzzle, PuzzleBuilder, RandomSource } from "node-llm-test";
 
 // using Puzzle.Builder (static property - same class as PuzzleBuilder)
 const puzzle1 = new Puzzle.Builder().withSeed(12345).withLevel(2).build();
