@@ -2,7 +2,7 @@
 
 ![Build
 Status](https://github.com/snowdon-dev/node-llm-test/actions/workflows/main-push.yaml/badge.svg)
-![Code Scanning](https://github.com/snowdon-dev/node-llm-test/workflows/Code%20Scanning/badge.svg?event=push)
+![Code Scanning](https://github.com/snowdon-dev/node-llm-test/actions/workflows/codeql-analysis.yaml/badge.svg?event=push)
 ![Coverage Status](https://snowdon-dev.github.io/node-llm-test/badges/badges.svg)
 [![Npm version](https://img.shields.io/npm/v/node-llm-test.svg)](https://www.npmjs.com/package/node-llm-test)
 [![Download NPM](https://img.shields.io/npm/dm/node-llm-test.svg?style=flat)](https://www.npmjs.com/package/node-llm-test/)
