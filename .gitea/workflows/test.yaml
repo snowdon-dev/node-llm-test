@@ -1,0 +1,38 @@
+name: test pushes on features
+
+on:
+  push:
+    branches:
+      - "feature/*" # or exact branch name(s)
+  workflow_dispatch:
+
+jobs:
+  test-and-build:
+    runs-on: ubuntu-local-latest
+    strategy:
+      matrix:
+        node-version: [20, 22, 24]
+    concurrency:
+      cancel-in-progress: true
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: ${{ matrix.node-version }}
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci --prefer-offline
+
+      - name: Pre types checks
+        run: npm run check
+
+      - name: Run Jest tests
+        run: npm run prod:test
+
+      - name: Formatting checks
+        run: npm run pretty:check
+

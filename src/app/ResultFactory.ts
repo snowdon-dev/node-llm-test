@@ -1,9 +1,9 @@
-import { IRandom } from "../domain/IRandom";
-import { OtherWordsService } from "../domain/services/OtherWordsService";
-import { PuzzleContextFactory } from "../domain/PuzzleContextFactory";
-import { createGeneratorWithPlan } from "../domain/services/PuzzleGenerator";
-import { MappingTransformer } from "../domain/services/MappingTransformer";
-import { AppConfig } from "./interface";
+import { IRandom } from "../domain/IRandom.js";
+import { OtherWordsService } from "../domain/services/OtherWordsService.js";
+import { PuzzleContextFactory } from "../domain/PuzzleContextFactory.js";
+import { createGeneratorWithPlan } from "../domain/services/PuzzleGenerator.js";
+import { MappingTransformer } from "../domain/services/MappingTransformer.js";
+import { AppConfig } from "./interface.js";
 
 export function makeResultFactory(
   random: IRandom,

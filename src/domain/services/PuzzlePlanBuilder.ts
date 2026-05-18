@@ -1,10 +1,16 @@
-import { instructionSet, blankWordToken, rotN, toBinary } from "../characters";
-import { ISymbols, SymbolRaw, SymbolTypeOptions } from "../interface";
-import { IRandom } from "../IRandom";
-import { IConfig } from "../IConfig";
-import { PuzzlePlan } from "./PuzzlePlan";
-import { WidenLiterals } from "../../utils/ts";
-import { SymbolMapper } from "../models/SymbolMapper";
+import {
+  instructionSet,
+  blankWordToken,
+  rotN,
+  toBinary,
+  generateRotNShift,
+} from "../characters.js";
+import { ISymbols, SymbolRaw, SymbolTypeOptions } from "../interface.js";
+import { IRandom } from "../IRandom.js";
+import { IConfig } from "../IConfig.js";
+import { PuzzlePlan } from "./PuzzlePlan.js";
+import { WidenLiterals } from "../../utils/ts.js";
+import { SymbolMapper } from "../models/SymbolMapper.js";
 
 export function createSymbolExpression<T extends SymbolTypeOptions>(
   expr: SymbolMapper<T>,
@@ -70,7 +76,7 @@ export function buildSymbolMapper(
 
   switch (type) {
     case 1: {
-      const shift = rand(24) + 1;
+      const shift = generateRotNShift(rand);
       return createSymbolExpression({
         mapper: (w) => w.map((wIn) => rotN(wIn, shift)) as MappedSymbol,
         options: {
@@ -86,7 +92,7 @@ export function buildSymbolMapper(
       });
     }
     case 3: {
-      const shift = rand(24) + 1;
+      const shift = generateRotNShift(rand);
       return createSymbolExpression({
         mapper: (w) =>
           w.map((wIn) => toBinary(rotN(wIn, shift))) as MappedSymbol,
@@ -145,6 +151,7 @@ export class PuzzlePlanBuilder {
       : (_: string): string => blankWordToken;
 
     return {
+      levels: level,
       mappingDepth,
       placementIdx,
 
@@ -182,6 +189,9 @@ export class PuzzlePlanBuilder {
             ? ("reverse" as const)
             : ("order" as const)
           : (false as const),
+        characterOverlay: level.CHARACTER_ASSOCIATIVITY
+          ? this.random.rand(100)
+          : undefined,
       }),
     };
   }

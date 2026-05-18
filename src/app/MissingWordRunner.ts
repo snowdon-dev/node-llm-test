@@ -1,9 +1,10 @@
-import { IPuzzleResult } from "../domain/interface";
-import { IRandom } from "../domain/IRandom";
-import { Description } from "../domain/models/Description";
-import { MessageTransfomer } from "../domain/services/MessageTransformer";
-import { AppConfig } from "./interface";
-import { makeResultFactory } from "./ResultFactory";
+import { IPuzzleResult } from "../domain/interface.js";
+import { IRandom } from "../domain/IRandom.js";
+import { IAssociativityLevelFactory } from "../domain/characterRules/index.js";
+import { Description } from "../domain/models/Description.js";
+import { MessageTransfomer } from "../domain/services/MessageTransformer.js";
+import { AppConfig } from "./interface.js";
+import { makeResultFactory } from "./ResultFactory.js";
 
 export default class MissingWordRunner {
   constructor(
@@ -11,6 +12,8 @@ export default class MissingWordRunner {
     private readonly config: AppConfig,
     private readonly inputWords: readonly string[],
     private readonly pangrams: readonly string[],
+    private readonly presentationNoiseRandom: IRandom = random,
+    private readonly associativityLevelFactory: IAssociativityLevelFactory,
   ) {}
 
   result() {
@@ -24,12 +27,14 @@ export default class MissingWordRunner {
 
   print(result: IPuzzleResult, output: (...outs: string[]) => void) {
     const description = new Description(this.random);
+
     const message = new MessageTransfomer(
       this.random,
-      this.random.rand,
+      this.presentationNoiseRandom,
       description,
       result,
       this.config.level,
+      this.associativityLevelFactory,
     );
 
     const parts = message.transfom();

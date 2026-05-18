@@ -1,5 +1,6 @@
-import { WidenLiterals } from "../utils/ts";
-import { instructionSet } from "./characters";
+import { WidenLiterals } from "../utils/ts.js";
+import { instructionSet } from "./characters.js";
+import { LevelsType } from "./levels.js";
 
 export interface ISymbols {
   readonly str: string;
@@ -56,7 +57,10 @@ export interface IPrepareResult {
     identLocationOrder: number;
     identLocationType: number;
     puzzleType: false | "reverse" | "order";
+    characterOverlay?: number;
   }>;
+
+  readonly levels: LevelsType;
 }
 
 export interface IPuzzleResult extends IPrepareResult {

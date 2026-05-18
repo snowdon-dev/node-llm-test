@@ -3,7 +3,8 @@ import { IPrepareResult } from "../domain/interface";
 import { levelMax } from "../domain/levels";
 import { instructionSet, pangramsDefault } from "../domain/characters";
 import { PuzzleResult } from "../domain/models/PuzzleResult";
-import { createApp } from "../infra/create";
+import { RandomSource } from "../infra/random";
+import { Puzzle, PuzzleBuilder } from "../infra/api";
 import { createSymbolExpression } from "../domain/services/PuzzlePlanBuilder";
 
 function createISymbol(words: string): ISymbols {
@@ -25,8 +26,13 @@ describe("prepare", () => {
     pangrams: readonly string[] = pangramsDefault,
     level: number = 0,
   ) {
-    const game = createApp(level, seed, inputWords ?? [], pangrams);
-    return game.result();
+    const puzzle = new PuzzleBuilder()
+      .withLevel(level)
+      .withSeed(seed)
+      .withInputWords(inputWords ?? [])
+      .withPangrams(pangrams)
+      .build();
+    return puzzle.result();
   }
 
   describe("should return an object with the correct properties", () => {
@@ -49,8 +55,13 @@ describe("prepare", () => {
     }
 
     it("throws invalid seed", () => {
-      expect(() => prepare([], -1)).toThrow();
       expect(() => prepare([], 2 ** 31)).toThrow();
+      expect(() => prepare([], -(2 ** 31) - 1)).toThrow();
+    });
+
+    it("allows valid seed including negative", () => {
+      expect(() => prepare([], -1)).not.toThrow();
+      expect(() => prepare([], -(2 ** 31) + 1)).not.toThrow();
     });
 
     it("throws invalid panagrams", () => {
@@ -185,10 +196,80 @@ describe("print", () => {
       },
     });
 
-    const app = createApp(0, 1, [], ["just pass validation"]);
-    app.print(result, output);
+    const puzzle = new PuzzleBuilder()
+      .withLevel(0)
+      .withSeed(1)
+      .withInputWords([])
+      .withPangrams(["just pass validation"])
+      .build();
+    puzzle.print(result, output);
 
     expect(output).toHaveBeenCalled();
     expect(output).toHaveBeenCalledTimes(9);
+  });
+});
+
+describe("Puzzle.Builder", () => {
+  it("creates puzzle with default seed", () => {
+    const puzzle = new Puzzle.Builder().build();
+    const result = puzzle.result();
+    expect(result.correctAnswer).toBeDefined();
+  });
+
+  it("creates puzzle with custom seed", () => {
+    const puzzle = new Puzzle.Builder().withSeed(12345).build();
+    const result = puzzle.result();
+    expect(result.correctAnswer).toBeDefined();
+  });
+
+  it("creates puzzle with custom IRandom", () => {
+    const customRandom = RandomSource.New(
+      RandomSource.TYPES.small,
+      12345,
+    ).source;
+    const puzzle = new Puzzle.Builder().withRandom(customRandom).build();
+    const result = puzzle.result();
+    expect(result.correctAnswer).toBeDefined();
+  });
+
+  it("creates puzzle with level", () => {
+    const puzzle = new Puzzle.Builder().withLevel(2).build();
+    const result = puzzle.result();
+    expect(result.correctAnswer).toBeDefined();
+  });
+
+  it("chains builder methods", () => {
+    const puzzle = new Puzzle.Builder()
+      .withSeed(12345)
+      .withLevel(1)
+      .withInputWords(["customword"])
+      .withPangrams(["complete pangram here"])
+      .build();
+    const result = puzzle.result();
+    expect(result.correctAnswer).toBeDefined();
+  });
+});
+
+describe("PuzzleBuilder", () => {
+  it("creates puzzle with default settings", () => {
+    const puzzle = new PuzzleBuilder().build();
+    const result = puzzle.result();
+    expect(result.correctAnswer).toBeDefined();
+  });
+
+  it("creates puzzle with maxCycleDepth", () => {
+    const puzzle = new PuzzleBuilder().withMaxCycleDepth(3).build();
+    const result = puzzle.result();
+    expect(result.correctAnswer).toBeDefined();
+  });
+
+  it("creates puzzle with custom random", () => {
+    const customRandom = RandomSource.New(
+      RandomSource.TYPES.small,
+      12345,
+    ).source;
+    const puzzle = new PuzzleBuilder().withRandom(customRandom).build();
+    const result = puzzle.result();
+    expect(result.correctAnswer).toBeDefined();
   });
 });

@@ -41,6 +41,15 @@ export enum Feature {
   MAPPING_SPLIT = 1 << 19,
 
   MAPPING_REDUNDANT = 1 << 20,
+
+  // being able to answer don't know makes an answer easier to score higher,
+  // this removes any ability to consider this. An answer of 'I do not know' is
+  // always wrong.
+  EXCLUDE_DONT_KNOW = 1 << 21,
+
+  CODING_MADNESS = 1 << 22,
+
+  CHARACTER_ASSOCIATIVITY = 1 << 23,
 }
 
 export const levelMax = Object.values(Feature)

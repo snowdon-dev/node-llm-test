@@ -1,10 +1,10 @@
-import { IMappingTransfomer } from "../IMappingTransfomer";
-import { ISymbols } from "../interface";
-import { IRandom } from "../IRandom";
-import { PuzzleContext } from "../models/PuzzleContext";
-import { ContextSource } from "../reader/ContextSource";
-import { SymbolManagerOpts } from "../reader/interface";
-import { SymbolManager } from "../reader/SymbolManager";
+import { IMappingTransfomer } from "../IMappingTransfomer.js";
+import { ISymbols } from "../interface.js";
+import { IRandom } from "../IRandom.js";
+import { PuzzleContext } from "../models/PuzzleContext.js";
+import { ContextSource } from "../reader/ContextSource.js";
+import { SymbolManagerOpts } from "../reader/interface.js";
+import { SymbolManager } from "../reader/SymbolManager.js";
 
 export class MappingTransformer implements IMappingTransfomer {
   constructor(

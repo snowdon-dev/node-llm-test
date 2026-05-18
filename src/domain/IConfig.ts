@@ -1,4 +1,4 @@
-import { LevelsType } from "./levels";
+import { LevelsType } from "./levels.js";
 
 export interface IConfig {
   readonly maxCycleDepth: number;

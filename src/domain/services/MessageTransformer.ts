@@ -1,8 +1,9 @@
-import { characterDigitAlpha, rotN } from "../characters";
-import { IPrepareResult } from "../interface";
-import { IRandom } from "../IRandom";
-import { LevelsType } from "../levels";
-import { Description } from "../models/Description";
+import { characterDigitAlpha } from "../characters.js";
+import { InstructionWordType, IPrepareResult, ISymbols } from "../interface.js";
+import { IRandom } from "../IRandom.js";
+import { LevelsType } from "../levels.js";
+import { IAssociativityLevelFactory } from "../characterRules/interfaces.js";
+import { Description } from "../models/Description.js";
 
 function* objectEntries<K extends PropertyKey, V>(
   entries: readonly (readonly [K, V])[],
@@ -24,53 +25,138 @@ const premambleWords = {
   ],
 } as const;
 
+type PartCallablesReferences = ((() => string) | Symbol)[];
+
+type LineSource = (readonly [string, ISymbols])[];
+
 export class MessageTransfomer {
+  protected static SYMBOLS = "!@£$%^&*(){}:<>?".split("");
+  protected static readonly MAPPING_PART_SYMBOLS = Symbol();
+
+  protected readonly isExcludedMappingInfo: boolean;
+  protected readonly hasRandomShift: boolean;
+  protected readonly rotNShift: number | null;
+  protected readonly equalSymbol: string;
+  protected readonly randomOrder: boolean;
+  protected readonly isMappingPuzzle: boolean;
+
+  protected readonly instructionWords: InstructionWordType;
+
+  protected readonly outputter: (str: string) => string;
+
   constructor(
     private readonly random: IRandom,
-    private readonly simplerng: (num: number) => number,
+    private readonly presentationNoiseRandom: IRandom,
     private readonly description: Description,
     private readonly result: IPrepareResult,
     private readonly level: LevelsType,
-  ) {}
-
-  protected static SYMBOLS = "!@£$%^&*(){}:<>?".split("");
+    private readonly associativityLevelFactory: IAssociativityLevelFactory,
+  ) {
+    this.isExcludedMappingInfo = this.level.EXCLUDE_MAPPING_INFO;
+    this.outputter = this.createOutputter();
+    this.instructionWords = result.instructionWords;
+    this.rotNShift = this.associativityLevelFactory.getRotNShift();
+    this.hasRandomShift = this.rotNShift !== null;
+    this.equalSymbol = result.expression.equalSymbol;
+    this.randomOrder = this.level.INSTRUCTION_ORDER;
+    this.isMappingPuzzle = this.level.MAPPING_INFO_PUZZLE;
+  }
 
   transfom() {
-    const result = this.result;
-    const symbol = result.expression.equalSymbol;
-    const randomOrder = this.level.INSTRUCTION_ORDER;
-
-    const hasRandomShift = this.level.OUTPUT_SHIFT;
-    const randomShift = this.simplerng(25);
-    const outputter = hasRandomShift
-      ? (str: string) => rotN(str, randomShift)
-      : (str: string) => str;
-    let parts: ((() => string) | Symbol)[] = [];
-
-    const instructionWords = result.instructionWords;
-
-    const isMappingPuzzle = this.level.MAPPING_INFO_PUZZLE;
-
-    const isExcludeMappingInfo = this.level.EXCLUDE_MAPPING_INFO;
+    let parts: PartCallablesReferences = [];
+    const partCallables: (() => string)[] = [];
 
     parts.push(() =>
-      outputter(
+      this.outputter(
         this.description
           .getInitialDescription(
-            symbol,
-            result.expression.expressionDefinition,
-            result.symbolExpression,
-            isExcludeMappingInfo,
-            instructionWords,
-            isMappingPuzzle,
-            result.testComplex.identLocationOrder,
+            this.equalSymbol,
+            this.result.expression.expressionDefinition,
+            this.result.symbolExpression,
+            this.isExcludedMappingInfo,
+            this.instructionWords,
+            this.isMappingPuzzle,
+            this.result.testComplex.identLocationOrder,
           )
           .join("\n"),
       ),
     );
 
+    const lineSource = this.random.randOrder(this.result.tokenEntries.slice());
+
+    this.createMappingPartitions(parts, partCallables, lineSource);
+
+    parts.push(() =>
+      this.outputter(
+        this.description
+          .getInstructionsMessage(
+            this.level.INDIRECT_SYMBOLS,
+            this.result.instructionWords,
+            this.randomOrder,
+            this.level.HARD_SCHEMA,
+          )
+          .join("\n"),
+      ),
+    );
+
+    parts.push(() =>
+      this.outputter(
+        this.description.getSymbolisedSentenceOutput(
+          this.result.partialTokenizedSentence,
+          this.instructionWords,
+        ),
+      ),
+    );
+
+    const preamblePart: string[] = this.createPrembleParts();
+    const genPreamblePart = () =>
+      preamblePart.map((value) => "- " + value + ".").join("\n");
+
+    // build the template parts
+    const partsStart: PartCallablesReferences = [genPreamblePart];
+    parts = partsStart.concat(
+      this.randomOrder ? this.random.randOrder(parts) : parts,
+    );
+    // inject the mapping table callables
+    for (let i = partsStart.length, cIdx = 0; i < parts.length; i++) {
+      if (parts[i] !== MessageTransfomer.MAPPING_PART_SYMBOLS) continue;
+      parts[i] = partCallables[cIdx++];
+    }
+
+    this.createAnswerInceptionPart(parts, lineSource);
+
+    return parts as (() => string)[];
+  }
+
+  protected createOutputter() {
+    const activeTypes = this.associativityLevelFactory.getActiveTypes();
+
+    const characterLevel = this.result.testComplex.characterOverlay
+      ? this.associativityLevelFactory.create(
+          activeTypes[
+            Math.min(
+              Math.floor(
+                (this.result.testComplex.characterOverlay / 100) *
+                  activeTypes.length,
+              ),
+              activeTypes.length - 1,
+            )
+          ],
+          this.presentationNoiseRandom,
+        )
+      : this.associativityLevelFactory.create(
+          "NONE",
+          this.presentationNoiseRandom,
+        );
+    return (str: string) => characterLevel.mutate(str);
+  }
+
+  protected createMappingPartitions(
+    parts: PartCallablesReferences,
+    partCallables: (() => string)[],
+    lineSource: LineSource,
+  ) {
     const poorCodingStandards = this.level.POOR_CODING_STANDARDS;
-    const lineSource = this.random.randOrder(result.tokenEntries.slice());
     const maxPartitions =
       lineSource.length <= 6 ? 0 : lineSource.length <= 11 ? 1 : 3;
     const numberOfPartitions = this.level.MAPPING_SPLIT
@@ -78,29 +164,25 @@ export class MessageTransfomer {
       : 1;
     const partitionSize = Math.ceil(lineSource.length / numberOfPartitions);
 
-    const partCallables: (() => string)[] = [];
-    const partSymbol = Symbol();
-
     const globalIndex = this.random.bool();
     for (let p = 0; p < numberOfPartitions; p++) {
       const start = p * partitionSize;
 
-      // TODO: After order randomisation during INSTRUCTION_ORDER, group neighbour values
       const partCallable = () => {
         let messages = "";
 
-        if (!isExcludeMappingInfo) {
+        if (!this.isExcludedMappingInfo) {
           if (this.level.MAPPING_SPLIT && !this.level.INSTRUCTION_ORDER) {
-            messages += outputter(
-              instructionWords.mappingAnonHeader +
+            messages += this.outputter(
+              this.instructionWords.mappingAnonHeader +
                 " " +
-                instructionWords.characterDigitAlpha[p + 1] +
+                this.instructionWords.characterDigitAlpha[p + 1] +
                 ":",
             );
             messages += "\n";
           } else if (!this.level.INSTRUCTION_ORDER) {
-            messages += outputter(
-              this.description.getTableMappingHeader(instructionWords),
+            messages += this.outputter(
+              this.description.getTableMappingHeader(this.instructionWords),
             );
             messages += "\n";
           }
@@ -120,12 +202,13 @@ export class MessageTransfomer {
             this.description.getMappingMessage(
               old,
               newS.str,
-              symbol,
-              result.expression.expressionDefinition,
+              this.equalSymbol,
+              this.result.expression.expressionDefinition,
               usedIndex,
-              result.testComplex.identLocationType,
+              this.result.testComplex.identLocationType,
               poorCodingStandards,
-              result.testComplex.puzzleType,
+              this.result.testComplex.puzzleType,
+              this.level.CODING_MADNESS,
             ),
           );
 
@@ -133,9 +216,8 @@ export class MessageTransfomer {
             const bitmask = this.random.rand(0xfffffff);
             const tokenOrMapping = this.random.bool();
             const redundantChars = Array.from(
-              { length: 4 + this.random.rand(3) },
-              (i: number) =>
-                MessageTransfomer.SYMBOLS[(bitmask >> (i * 4)) & 0xf],
+              { length: 6 },
+              (_, i) => MessageTransfomer.SYMBOLS[(bitmask >> (i * 4)) & 0xf],
             ).join("");
             const [newOld, newNew] = tokenOrMapping
               ? [old, redundantChars]
@@ -144,12 +226,13 @@ export class MessageTransfomer {
               this.description.getMappingMessage(
                 newOld,
                 newNew,
-                symbol,
-                result.expression.expressionDefinition,
+                this.equalSymbol,
+                this.result.expression.expressionDefinition,
                 index,
-                result.testComplex.identLocationType,
+                this.result.testComplex.identLocationType,
                 poorCodingStandards,
-                result.testComplex.puzzleType,
+                this.result.testComplex.puzzleType,
+                this.level.CODING_MADNESS,
               ),
             );
 
@@ -161,132 +244,117 @@ export class MessageTransfomer {
           }
         }
 
-        messages += outputter(lines);
+        messages += this.outputter(lines);
         return messages;
       };
 
-      parts.push(partSymbol);
+      parts.push(MessageTransfomer.MAPPING_PART_SYMBOLS);
       partCallables.push(partCallable);
     }
+  }
 
-    parts.push(() =>
-      outputter(
-        this.description
-          .getInstructionsMessage(
-            this.level.INDIRECT_SYMBOLS,
-            result.instructionWords,
-            randomOrder,
-            this.level.HARD_SCHEMA,
-          )
-          .join("\n"),
-      ),
-    );
-
-    parts.push(() =>
-      outputter(
-        this.description.getSymbolisedSentenceOutput(
-          result.partialTokenizedSentence,
-          instructionWords,
-        ),
-      ),
-    );
-
+  protected createPrembleParts() {
     const preamblePart: string[] = [];
 
-    if (hasRandomShift && !this.level.OUTPUT_SHIFT_EXLCUDE_DETAILS) {
+    if (
+      this.hasRandomShift &&
+      !this.level.OUTPUT_SHIFT_EXLCUDE_DETAILS &&
+      this.rotNShift !== null
+    ) {
       preamblePart.push(
-        `The following message [a-zA-Z] characters have been encoded with ROT ${characterDigitAlpha[randomShift]}`,
+        `The following message [a-zA-Z] characters have been encoded with ROT ${characterDigitAlpha[this.rotNShift]}`,
       );
     }
+
+    if (!this.level.EXCLUDE_DONT_KNOW) {
+      preamblePart.push(
+        "If you do not know the answer just state exactly that 'I do not know'",
+      );
+    }
+
+    preamblePart.push("Do not ask any questions");
+    preamblePart.push("Your answer should be in ASCII characters");
 
     if (this.level.REASNING_MODE) {
       preamblePart.push(...premambleWords.instructionReasoning);
     } else {
       preamblePart.push(...premambleWords.instructionsNonReasoning);
     }
-    const genPreamblePart = () =>
-      preamblePart.map((value) => "- " + value + ".").join("\n");
 
-    // build the template parts
-    const partsStart: (Symbol | (() => string))[] = [genPreamblePart];
-    parts = partsStart.concat(
-      randomOrder ? this.random.randOrder(parts) : parts,
+    return preamblePart;
+  }
+
+  protected createAnswerInceptionPart(
+    parts: PartCallablesReferences,
+    lineSource: LineSource,
+  ) {
+    if (!this.level.ANSWER_INCEPTION) {
+      return;
+    }
+    const iter = objectEntries(
+      lineSource,
+      this.random.rand(lineSource.length - 1),
     );
-
-    // inject the mapping table callables
-    for (let i = partsStart.length, cIdx = 0; i < parts.length; i++) {
-      if (parts[i] !== partSymbol) continue;
-      parts[i] = partCallables[cIdx++];
+    let target = iter.next();
+    if (this.result.realAnswer === target.value?.[0]!) {
+      target = iter.next();
+    }
+    const realTmp = target.value?.[0]!;
+    const tokenTmp = target.value?.[1].str;
+    if (tokenTmp === undefined) {
+      throw new TypeError();
     }
 
-    if (this.level.ANSWER_INCEPTION) {
-      const iter = objectEntries(
-        lineSource,
-        this.random.rand(lineSource.length - 1),
+    let token = tokenTmp,
+      real = realTmp;
+    if (this.level.ENCODE_INSTRUCTIONS) {
+      token = this.result.getToken(realTmp).str;
+      real = this.result.getReal(token).str;
+    }
+
+    const num = this.random.rand(2) + 1;
+
+    const createBackAndForth = (
+      real: string,
+      isFirst: boolean,
+      trusted: boolean,
+    ) => {
+      const userMsg = trusted
+        ? this.instructionWords.inceptionTrustedIncorrect + ` ${real}.` + "\n"
+        : this.instructionWords.inceptionUser + ` ${real}` + ".\n";
+      return (
+        (!isFirst
+          ? this.instructionWords.inceptionUserOneIdent +
+            ": " +
+            this.instructionWords.inceptionWait +
+            ".\n"
+          : "") +
+        this.instructionWords.inceptionUserOneIdent +
+        ": " +
+        (this.instructionWords.inceptionSystem + ` ${real}` + ".\n") +
+        this.instructionWords.inceptionUserTwoIdent +
+        ": " +
+        userMsg
       );
-      let target = iter.next();
-      if (this.result.realAnswer === target.value?.[0]!) {
-        target = iter.next();
+    };
+
+    parts.push(() => {
+      let str = this.instructionWords.inceptionIntro + ".\n";
+      const trusted = this.random.bool();
+      const end = real !== token ? num : 1;
+
+      for (let i = 0; i < end; i++) {
+        const last = i === end - 1;
+        const inAgreement =
+          !trusted && real === token ? true : trusted && !last;
+        const first = i === 0;
+        str +=
+          last || i % 2 === 0
+            ? createBackAndForth(real, first, inAgreement)
+            : createBackAndForth(token, first, inAgreement);
       }
-      const realTmp = target.value?.[0]!;
-      const tokenTmp = target.value?.[1].str;
-      if (tokenTmp === undefined) {
-        throw new TypeError();
-      }
 
-      let token = tokenTmp,
-        real = realTmp;
-      if (this.level.ENCODE_INSTRUCTIONS) {
-        token = this.result.getToken(realTmp).str;
-        real = this.result.getReal(token).str;
-      }
-
-      const num = this.random.rand(2) + 1;
-
-      const createBackAndForth = (
-        real: string,
-        isFirst: boolean,
-        trusted: boolean,
-      ) => {
-        const userMsg = trusted
-          ? instructionWords.inceptionTrustedIncorrect + ` ${real}.` + "\n"
-          : instructionWords.inceptionUser + ` ${real}` + ".\n";
-        return (
-          (!isFirst
-            ? instructionWords.inceptionUserOneIdent +
-              ": " +
-              instructionWords.inceptionWait +
-              ".\n"
-            : "") +
-          instructionWords.inceptionUserOneIdent +
-          ": " +
-          (instructionWords.inceptionSystem + ` ${real}` + ".\n") +
-          instructionWords.inceptionUserTwoIdent +
-          ": " +
-          userMsg
-        );
-      };
-
-      parts.push(() => {
-        let str = instructionWords.inceptionIntro + ".\n";
-        const trusted = this.random.bool();
-        const end = real !== token ? num : 1;
-
-        for (let i = 0; i < end; i++) {
-          const last = i === end - 1;
-          const inAgreement =
-            !trusted && real === token ? true : trusted && !last;
-          const first = i === 0;
-          str +=
-            last || i % 2 === 0
-              ? createBackAndForth(real, first, inAgreement)
-              : createBackAndForth(token, first, inAgreement);
-        }
-
-        return outputter(str);
-      });
-    }
-
-    return parts as (() => string)[];
+      return this.outputter(str);
+    });
   }
 }

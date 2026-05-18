@@ -1,9 +1,19 @@
 {
-  "extends": "./tsconfig.json",
   "compilerOptions": {
     "outDir": "dist",
+    "rootDir": "./src",
+    "target": "es2024",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "strictNullChecks": true,
+    "types": ["node"],
+    "isolatedModules": true,
+    "strict": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
     "declaration": true,
-    "strictNullChecks": true
+    "esModuleInterop": true
   },
-  "exclude": ["src/__tests__"]
+  "include": ["src/**/*.ts"],
+  "exclude": ["src/__tests__/**"]
 }

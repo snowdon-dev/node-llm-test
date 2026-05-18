@@ -1,4 +1,5 @@
 import { IPrepareResult, ISymbols } from "../domain/interface";
+import { Feature, enumFlagsToBooleans } from "../domain/levels";
 import { PuzzleResult } from "../domain/models/PuzzleResult";
 
 function createISymbol(words: string): ISymbols {
@@ -10,6 +11,8 @@ function createISymbol(words: string): ISymbols {
       | [string | string],
   };
 }
+
+const defaultLevels = enumFlagsToBooleans(Feature, 0);
 
 describe("PuzzleResult", () => {
   const multiTokenContext: Partial<PuzzleResult> = {
@@ -72,6 +75,7 @@ describe("PuzzleResult", () => {
       "Jack",
     ],
     correctAnswer: "toxic and",
+    levels: defaultLevels,
   };
 
   const createArgs = (input: Partial<IPrepareResult>) => {
@@ -135,6 +139,7 @@ describe("PuzzleResult", () => {
       "etchings",
     ],
     correctAnswer: "every Just",
+    levels: defaultLevels,
   };
 
   it("answers exact multi real words", () => {
@@ -200,6 +205,7 @@ describe("PuzzleResult", () => {
       "etchings",
     ],
     correctAnswer: "every Just",
+    levels: defaultLevels,
   };
   it("answers multi real words not expected", () => {
     const puzzle = createPuzzle(multiRealWordsNotExpected);
@@ -239,6 +245,7 @@ describe("PuzzleResult", () => {
     partialWords: ["Jackdaws", "love", "my", "[...]", "sphinx", "of", "quartz"],
     sentenceWords: ["Jackdaws", "love", "my", "big", "sphinx", "of", "quartz"],
     correctAnswer: "big Jackdaws",
+    levels: defaultLevels,
   };
 
   it("answers multi token words not expected", () => {

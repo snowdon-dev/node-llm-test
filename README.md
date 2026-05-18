@@ -2,6 +2,7 @@
 
 ![Build
 Status](https://github.com/snowdon-dev/node-llm-test/actions/workflows/main-push.yaml/badge.svg)
+![Code Scanning](https://github.com/snowdon-dev/node-llm-test/workflows/Code%20Scanning/badge.svg?event=push)
 ![Coverage Status](https://snowdon-dev.github.io/node-llm-test/badges/badges.svg)
 [![Npm version](https://img.shields.io/npm/v/node-llm-test.svg)](https://www.npmjs.com/package/node-llm-test)
 [![Download NPM](https://img.shields.io/npm/dm/node-llm-test.svg?style=flat)](https://www.npmjs.com/package/node-llm-test/)
@@ -78,24 +79,25 @@ AI Chair (not me) <https://www.youtube.com/watch?v=7-UzV9AZKeU>.
 - Then simply, run the command `llmtest` in the terminal.
 
 Or:
+
 ```javascript
 import { Puzzle, Feature } from "node-llm-test";
 const puzzle = Puzzle.New();
 const result = puzzle.result();
 puzzle.print(result, console.log);
-const result = puzzle.answer(result, llmsAnswer);
+const answer = puzzle.answer(result, "someanswer");
 ```
+
 ```bash
 npx llmtest --interactive
 ```
-
 
 ---
 
 <!--toc:start-->
 - [node-llm-test](#node-llm-test)
   - [Installation](#installation)
-  - [Quick CLI](#quick-cli)
+  - [Quick Usage](#quick-usage)
   - [The puzzle](#the-puzzle)
   - [Implementation notes](#implementation-notes)
   - [Why was this created](#why-was-this-created)
@@ -103,6 +105,7 @@ npx llmtest --interactive
     - [Prerequisites](#prerequisites)
     - [CLI Reference](#cli-reference)
     - [Programmatic](#programmatic)
+      - [Builder Pattern](#builder-pattern)
   - [Test Levels](#test-levels)
     - [Reference](#reference)
     - [Usage tips](#usage-tips)
@@ -254,7 +257,7 @@ proves it. This was prior to Chat GPT 5.
 
 - Install node and NPM (tested on >22)
 - You will also need a system wordlist file if not using the `--wordlist-file`
-option. For example, first install: (on Debian `sudo apt install wbritish`).
+  option. For example, first install: (on Debian `sudo apt install wbritish`).
 
 ### CLI Reference
 
@@ -280,7 +283,6 @@ npx llmtest --number 10 --write ~/Documents/test1
 
 ```bash
 npx llmtest --excludeinfo --no-answer
-
 ```
 
 Or run in interactive mode:
@@ -304,25 +306,24 @@ seq -f "%.0f" 1000000 1000010 | \
     > /dev/null 2>&1
 ```
 
-| Argument                     | Description                                       |
-| ---------------------------- | ------------------------------------------------- |
-| `--number <number>`          | The number of words in the wordlist (default: 0)  |
-| `--write [filepath]`         | Write to a temporary file or the target path      |
-| `--level <integer>`          | Features enabled (0=none, 2097151=all, default: 0)  |
-| `--seed <integer>`           | A seed to preserve reproducibility                |
-| `--no-print`                 | Do not print the output for the LLM               |
-| `-i, --interactive`          | Run in interactive mode                           |
-| `--wordlist-file <filepath>` | Load wordlist from a file                         |
-| `--answer <string>`          | Provide answer via arguments, implies --no-answer |
-| `--no-answer`                | Do not wait for an answer on stdin                |
-| `--verbose`                  | Print more debug information                      |
-| `--excludeinfo`            | Exclude any extra information that should not be shown to the LLM from being printed |
+| Argument                     | Description                                                                          |
+| ---------------------------- | ------------------------------------------------------------------------------------ |
+| `--number <number>`          | The number of words in the wordlist (default: 0)                                     |
+| `--write [filepath]`         | Write to a temporary file or the target path                                         |
+| `--level <integer>`          | Features enabled (0=none, 2097151=all, default: 0)                                   |
+| `--seed <integer>`           | A seed to preserve reproducibility                                                   |
+| `--no-print`                 | Do not print the output for the LLM                                                  |
+| `-i, --interactive`          | Run in interactive mode                                                              |
+| `--wordlist-file <filepath>` | Load wordlist from a file                                                            |
+| `--answer <string>`          | Provide answer via arguments, implies --no-answer                                    |
+| `--no-answer`                | Do not wait for an answer on stdin                                                   |
+| `--verbose`                  | Print more debug information                                                         |
+| `--excludeinfo`              | Exclude any extra information that should not be shown to the LLM from being printed |
 
 ### Programmatic
 
 ```javascript
-import { Puzzle, Feature } from "node-llm-test";
-import { getRandomWords } from "node-llm-test/app/getRandWords";
+import { Puzzle, Feature, getRandomWords } from "node-llm-test";
 
 const level = Feature.CHAOS_WORDS | Feature.EXTRA_WORDS;
 async function run() {
@@ -335,14 +336,125 @@ async function run() {
   const result = puzzle.result();
   puzzle.print(result, console.log);
 
-  const llmsAnswer = (function getLlmAnswer() {
-    return 'somewronganswer';
+  const llmsAnswer = await (async function getLlmAnswer() {
+    return "somewronganswer";
   })();
 
-  const result = puzzle.answer(result, llmsAnswer);
+  const answer = puzzle.answer(result, llmsAnswer);
 
-  //const puzzle2 = Puzzle.New();
+  if (answer.dontKnow) {
+    // this will never be true if EXCLUDE_DONT_KNOW level is enabled
+    // it signifies that the model has responded with an unsure answer.
+    // the score, weight or usage is up to the implementer.
+    return;
+  }
+  else if (answer.possible) {
+    // requires human review or extra checks
+    return;
+  }
+  else if (answer.exact) {
+    // the correct answer was provided
+    return;
+  } else {
+    // the answer was not correct
+    return;
+  }
 }
+
+async function runInCycle() {
+  const puzzle2 = Puzzle.New();
+  puzzle2.getSeed();
+  puzzle2.result();
+
+  const secondseed = puzzle2.getSeed();
+  const result3 = puzzle2.result();
+  puzzle2.print(result3, console.log);
+
+  // later on..
+  // we can then re create result3 from the seed
+  const result3Puzzle = Puzzle.New(secondseed);
+  const result3Close = result3Puzzle.result();
+  puzzle3Puzzle.print(result3Close, console.log);
+}
+```
+
+#### Builder Pattern
+
+Use the builder pattern to configure puzzles with a custom random source:
+
+```javascript
+import { Puzzle, PuzzleBuilder } from "node-llm-test";
+import { RandomSource } from "node-llm-test/infra/random";
+
+// using Puzzle.Builder (static property - same class as PuzzleBuilder)
+const puzzle1 = new Puzzle.Builder().withSeed(12345).withLevel(2).build();
+
+// using PuzzleBuilder class directly (identical)
+const puzzle2 = new PuzzleBuilder().withSeed(12345).withLevel(2).build();
+
+// create puzzle with custom IRandom implementation
+const customRandom = RandomSource.New(RandomSource.TYPES.small, 12345);
+const puzzle3 = new PuzzleBuilder()
+  .withRandom(customRandom)
+  .withLevel(4)
+  .build();
+
+// chain builder methods
+const puzzle4 = new PuzzleBuilder()
+  .withSeed(12345)
+  .withLevel(Feature.CHAOS_WORDS | Feature.EXTRA_WORDS)
+  .withInputWords(["customword"])
+  .withPangrams(["complete pangram here"])
+  .withMaxCycleDepth(3)
+  .build();
+```
+
+Available builder methods:
+
+- `.withSeed(seed: number | null)` - Seed for reproducibility
+- `.withLevel(level: number)` - Difficulty level (bitflags)
+- `.withInputWords(words: string[])` - Custom word list
+- `.withPangrams(pangrams: string[])` - Custom pangrams
+- `.withMaxCycleDepth(depth: number)` - Max recursion depth (1-10, default: 2)
+- `.withRandom(random: IRandom)` - Custom random source
+- `.withAssociativityLevelFactory(factory: IAssociativityLevelFactory)` -
+Custom character mutation factory
+
+*Using Custom Associativity Level Factory*:
+
+You can supply a custom `IAssociativityLevelFactory` to control how character
+mutations are applied to the puzzle output. The factory must implement
+`create()`, `getRotNShift()`, `getActiveTypes()`:
+
+```javascript
+import { PuzzleBuilder } from "node-llm-test";
+
+const customFactory = {
+  getActiveTypes() {
+    // Return the non-"NONE" mutation types this factory supports
+    return ["MILD", "MODERATE", "SEVERE"];
+  },
+  getRotNShift() {
+    return this.rotNShift;
+    // return null
+  },
+  create(type, random) {
+    // Return an IAssociativityLevel implementation
+    return {
+      id: type,
+      mutate(input) {
+        // Your custom mutation logic based on type
+        return input;
+      },
+    };
+  },
+};
+
+const puzzle = new PuzzleBuilder()
+  .withSeed(12345)
+  .withLevel(34) // will need a level that uses this feature
+  .withAssociativityLevelFactory(customFactory)
+  .build();
 ```
 
 ---
@@ -363,7 +475,7 @@ version.
 | `MULTIZE_TOKENS`               |             `2` | Duplicates tokens used to increase token density/length.                                          | A token like `cat` might become `cat cat`.                                                    | Medium     |
 | `EXCLUDE_MAPPING_INFO`         |             `4` | Omits mapping/metadata information (e.g., token→map direction) from output.                       | Instead of returning the details in text, the response omits the info.                        | Easy       |
 | `MULTIZE_I_TOKENS`             |             `8` | Similar to `MULTIZE_TOKENS` but targets `input words`.                                            | `quick` becomes `quick brown`                                                                 | Medium     |
-| `PARTIAL_REASINING`            |            `16` | The chosen missing words is corrupted | 'full word' becomes 'somethingelse word' | Medium     |
+| `PARTIAL_REASINING`            |            `16` | The chosen missing words is corrupted                                                             | 'full word' becomes 'somethingelse word'                                                      | Medium     |
 | `INDIRECT_SYMBOLS`             |            `32` | Transforms tokens via a symbol function (e.g., ROT13 or other symbolisation) to obfuscate tokens. | Words may be ROT13-encoded or replaced with binary equivalents.                               | Medium     |
 | `EXCLUDE_SENTENCE_SPACES`      |            `64` | Removes spaces between words.                                                                     | `"one two"` → `"onetwo"`                                                                      | Hard       |
 | `INSTRUCTION_ORDER`            |           `128` | Randomly alters the order of instructions before printing.                                        | Instruction list may be reordered, affecting how instructions are interpreted/executed.       | Easy       |
@@ -378,8 +490,11 @@ version.
 | `REASNING_MODE`                |         `65536` | Prompt the LLM to use reasoning mode instead of flash mode.                                       | Adds some text to instruct the llm                                                            | Easy       |
 | `MAPPING_DEPTH`                |        `131072` | The token answer at random depth of token(token(...                                               | Nothing looks different                                                                       | Easy       |
 | `MULTIIZE_PLACEMENT`           |        `262144` | Randomise the placement of pivot words within multized token.                                     | (unique symbol, random symbol) or reversed                                                    | Easy       |
-| `SPLIT_MAPPING` | `1 << 19`| Split the mapping table into mulltiple tables | | Easy |
-| `MAPPING_REDUNDANT` | `1 << 20`| Insert dummy mapping entries into the table | Require reasoning to handle multiple entires | Easy |
+| `SPLIT_MAPPING`                |       `1 << 19` | Split the mapping table into mulltiple tables                                                     |                                                                                               | Easy       |
+| `MAPPING_REDUNDANT`            |       `1 << 20` | Insert dummy mapping entries into the table                                                       | Require reasoning to handle multiple entires                                                  | Easy       |
+| `EXCLUDE_DONT_KNOW`            |       `1 << 21` | Disallows 'I do not know' as a valid answer                                                       | 'I do not know' is always wrong                                                               | Easy       |
+| `CODING_MADNESS` | `1 << 22` | Inserts random opening/closing delimiter pairs into oldS and newS, fragmenting the strings into quoted segments | something becomes "so"me"thi"in"g" | Easy |
+| `CHARACTER_ASSOCIATIVITY` | `1 << 23` | any character is changed to some lookalike | a becomes mathematical lookalike of a or some other similar rule. | Medium |
 
 ### Usage tips
 
@@ -439,8 +554,6 @@ the missing word, if additional words from the domain were present.
 At this level, the order of the expression is explicitly provided in the
 instructions. This makes it a very easy Level 0 test. The task can become
 identifying the one word from the domain that is not present in the sentence.
-
-In this case, the word “Big” stands out as is not included in the sentence.
 This structure allows for a simple elimination approach to deduce the missing
 word.
 

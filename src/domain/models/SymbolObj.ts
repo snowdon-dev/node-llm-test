@@ -1,4 +1,4 @@
-import { ISymbols, SymbolRaw } from "../interface";
+import { ISymbols, SymbolRaw } from "../interface.js";
 
 export class SymbolObj implements ISymbols {
   public readonly str: string;

@@ -19,6 +19,7 @@ describe("generatePartialTokenized", () => {
   const blank: string = "[...]";
 
   const makeRand = (boolValue: boolean): IRandom => ({
+    next: jest.fn(),
     bool: jest.fn().mockReturnValue(boolValue),
     rand: jest.fn(),
     randOrder: jest.fn(),

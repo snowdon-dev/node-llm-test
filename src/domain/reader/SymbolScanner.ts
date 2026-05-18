@@ -1,7 +1,7 @@
-import { ISymbols } from "../interface";
-import { IContextSource, ScanOpts } from "./interface";
-import { SymbolObj } from "../models/SymbolObj";
-import { IRandom } from "../IRandom";
+import { ISymbols } from "../interface.js";
+import { IContextSource, ScanOpts } from "./interface.js";
+import { SymbolObj } from "../models/SymbolObj.js";
+import { IRandom } from "../IRandom.js";
 
 export class SymbolScanner {
   private readonly used: Set<string>;

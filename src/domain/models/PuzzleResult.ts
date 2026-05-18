@@ -1,4 +1,4 @@
-import { blankWordToken, isFirstCharCapital } from "../characters";
+import { blankWordToken, isFirstCharCapital } from "../characters.js";
 import {
   IExpressionResult,
   InstructionWordType,
@@ -8,33 +8,51 @@ import {
   SymbolExpression,
   SymbolRaw,
   SymbolTypeOptions,
-} from "../interface";
+} from "../interface.js";
+import { LevelsType } from "../levels.js";
+
+export type AnswerResult =
+  | {
+      exact: boolean;
+      possible: boolean;
+      correctFormat: boolean;
+      possibleReal?: undefined;
+      dontKnow?: true;
+    }
+  | {
+      exact: boolean;
+      possible: boolean;
+      possibleReal: ISymbols;
+      correctFormat: true;
+    };
 
 export class PuzzleResult implements IPuzzleResult {
-  getToken: (str: string) => ISymbols;
-  getReal: (str: string) => ISymbols;
-  tokenMap: Readonly<Record<string, ISymbols>>;
-  realMap: Readonly<Record<string, ISymbols>>;
-  tokenEntries: readonly Readonly<[string, ISymbols]>[];
-  tokenizedWords: ISymbols[];
-  tokenizedSentence: string;
-  partialTokenizedSentence: string;
-  partialTokenizedWords: SymbolRaw[];
-  sentence: string;
-  sentenceWords: readonly string[];
-  partialWords: readonly string[];
-  tokenRefRemoveIdx: number;
-  wordsSeqs: ISymbols[];
-  correctAnswer: string;
-  realAnswer: string;
-  expression: Readonly<IExpressionResult>;
-  symbolExpression: Readonly<SymbolExpression<SymbolTypeOptions>>;
-  instructionWords: InstructionWordType;
-  testComplex: {
+  getToken!: (str: string) => ISymbols;
+  getReal!: (str: string) => ISymbols;
+  tokenMap!: Readonly<Record<string, ISymbols>>;
+  realMap!: Readonly<Record<string, ISymbols>>;
+  tokenEntries!: readonly Readonly<[string, ISymbols]>[];
+  tokenizedWords!: ISymbols[];
+  tokenizedSentence!: string;
+  partialTokenizedSentence!: string;
+  partialTokenizedWords!: SymbolRaw[];
+  sentence!: string;
+  sentenceWords!: readonly string[];
+  partialWords!: readonly string[];
+  tokenRefRemoveIdx!: number;
+  wordsSeqs!: ISymbols[];
+  correctAnswer!: string;
+  realAnswer!: string;
+  expression!: Readonly<IExpressionResult>;
+  symbolExpression!: Readonly<SymbolExpression<SymbolTypeOptions>>;
+  instructionWords!: InstructionWordType;
+  testComplex!: {
     identLocationOrder: number;
     identLocationType: number;
     puzzleType: false | "reverse" | "order";
+    characterOverlay?: number;
   };
+  levels!: LevelsType;
 
   constructor(options: IPrepareResult) {
     Object.assign(this, options);
@@ -52,7 +70,17 @@ export class PuzzleResult implements IPuzzleResult {
 
   protected static ANSWER_FORMAT = /^[A-Za-z]+(?: [A-Za-z]+)?$/;
 
-  answer(strIn: string) {
+  answer(strIn: string): AnswerResult {
+    // TODO: Add don't know variants
+    if (!this.levels.EXCLUDE_DONT_KNOW && strIn === "I do not know") {
+      return {
+        exact: false,
+        possible: false,
+        possibleReal: undefined,
+        correctFormat: true,
+        dontKnow: true,
+      };
+    }
     const correctFormat = PuzzleResult.ANSWER_FORMAT.test(strIn);
     if (strIn === this.correctAnswer) {
       // if the word equals the correct word. HURRAH

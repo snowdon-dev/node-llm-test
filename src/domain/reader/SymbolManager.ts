@@ -1,8 +1,8 @@
-import { ISymbols, SymbolRaw } from "../interface";
-import { SymbolScanner } from "./SymbolScanner";
-import { IContextSource, ScanOpts, SymbolManagerOpts } from "./interface";
-import { SymbolObj } from "../models/SymbolObj";
-import { IRandom } from "../IRandom";
+import { ISymbols, SymbolRaw } from "../interface.js";
+import { SymbolScanner } from "./SymbolScanner.js";
+import { IContextSource, ScanOpts, SymbolManagerOpts } from "./interface.js";
+import { SymbolObj } from "../models/SymbolObj.js";
+import { IRandom } from "../IRandom.js";
 
 export class SymbolManager {
   static New(

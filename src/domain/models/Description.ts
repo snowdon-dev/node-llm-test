@@ -4,8 +4,8 @@ import {
   SymbolExpression,
   SymbolRotOptions,
   SymbolTypeOptions,
-} from "../interface";
-import { IRandom } from "../IRandom";
+} from "../interface.js";
+import { IRandom } from "../IRandom.js";
 
 const computeMathExpression = (n: number, d: number) =>
   Math.floor((n * 7) / d) % 2;
@@ -22,8 +22,41 @@ const delms: Delm[] = [
   { opening: "[[", closing: "]]" },
 ];
 
+/** TODO: bias towards the end of the string
+ */
+const insertPairs = (
+  str: string,
+  count: number,
+  opening: string,
+  closing: string,
+  random: IRandom,
+) => {
+  let arr = str.split("");
+  let pos = 0;
+
+  for (let i = 0; i < count; i++) {
+    if (pos >= arr.length) break;
+    // opening quote somewhere from current position forward
+    const openPos = pos + random.rand(arr.length - pos + 1);
+    arr.splice(openPos, 0, opening);
+
+    // closing quote must be after opening
+    const closePos = openPos + 1 + random.rand(arr.length - openPos);
+
+    arr.splice(closePos, 0, closing);
+
+    // continue after closing quote
+    pos = closePos + 1;
+  }
+
+  return arr.join("");
+};
+
 export class Description {
-  constructor(private readonly random: IRandom) {}
+  constructor(
+    private readonly random: IRandom,
+    private readonly presentationNoiseRandom = random,
+  ) {}
 
   getMappingMessage(
     oldS: string,
@@ -34,10 +67,32 @@ export class Description {
     identLocation: number,
     poorCodingStandards: boolean,
     expressionChange: false | "reverse" | "order",
+    coding_madness: boolean,
   ): string {
-    const { opening, closing } = poorCodingStandards
+    let { opening, closing } = poorCodingStandards
       ? delms[Math.floor(Math.random() * delms.length)]
       : delms[0];
+
+    if (coding_madness) {
+      const nl = Math.floor(newS.length / 2);
+      const ol = Math.floor(oldS.length / 2);
+      const nlmax = this.presentationNoiseRandom.rand(nl) + 1;
+      const olmax = this.presentationNoiseRandom.rand(ol) + 1;
+      oldS = insertPairs(
+        oldS,
+        olmax,
+        opening,
+        closing,
+        this.presentationNoiseRandom,
+      );
+      newS = insertPairs(
+        newS,
+        nlmax,
+        opening,
+        closing,
+        this.presentationNoiseRandom,
+      );
+    }
 
     const parts = {
       [ExpressionPart.NEW_OPARAND]: `${opening}${newS}${closing}`,

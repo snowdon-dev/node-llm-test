@@ -1,8 +1,8 @@
-import { instructionSet, pangramsDefault } from "./characters";
-import { PuzzleContext } from "./models/PuzzleContext";
-import { OtherWordsService } from "./services/OtherWordsService";
-import { LevelsType } from "./levels";
-import { IRandom } from "./IRandom";
+import { instructionSet, pangramsDefault } from "./characters.js";
+import { PuzzleContext } from "./models/PuzzleContext.js";
+import { OtherWordsService } from "./services/OtherWordsService.js";
+import { LevelsType } from "./levels.js";
+import { IRandom } from "./IRandom.js";
 
 function collectWords(obj: any, words = new Set<string>()): Set<string> {
   for (const value of Object.values(obj)) {

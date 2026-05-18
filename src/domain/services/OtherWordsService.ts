@@ -2,7 +2,7 @@ import {
   reverseFirstLetter,
   extraWords,
   capitalizeFirstLetter,
-} from "../characters";
+} from "../characters.js";
 
 export class OtherWordsService {
   constructor(

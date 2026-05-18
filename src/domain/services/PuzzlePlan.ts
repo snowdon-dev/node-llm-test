@@ -3,8 +3,9 @@ import {
   ISymbols,
   InstructionWordType,
   SymbolRaw,
-} from "../interface";
-import { SymbolMapper } from "../models/SymbolMapper";
+} from "../interface.js";
+import { LevelsType } from "../levels.js";
+import { SymbolMapper } from "../models/SymbolMapper.js";
 
 export interface PuzzlePlan {
   readonly mappingDepth: () => number;
@@ -27,4 +28,5 @@ export interface PuzzlePlan {
     identLocationType: number;
     puzzleType: "reverse" | "order" | false;
   };
+  readonly levels: LevelsType;
 }

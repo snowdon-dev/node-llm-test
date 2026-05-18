@@ -1,19 +1,19 @@
-import { equalSymblsSet } from "../characters";
+import { equalSymblsSet } from "../characters.js";
 import {
   ISymbols,
   SymbolRaw,
   IExpressionResult,
   ExpressionPart,
   ExpressionDefinitionType,
-} from "../interface";
-import { PuzzleResult } from "../models/PuzzleResult";
-import { IRandom, RandMaxRangeCallable } from "../IRandom";
-import { IMappingTransfomer } from "../IMappingTransfomer";
-import { IFactory } from "../IFactory";
-import { PuzzleContext } from "../models/PuzzleContext";
-import { PuzzlePlan } from "./PuzzlePlan";
-import { PuzzlePlanBuilder } from "./PuzzlePlanBuilder";
-import { IConfig } from "../IConfig";
+} from "../interface.js";
+import { PuzzleResult } from "../models/PuzzleResult.js";
+import { IRandom, RandMaxRangeCallable } from "../IRandom.js";
+import { IMappingTransfomer } from "../IMappingTransfomer.js";
+import { IFactory } from "../IFactory.js";
+import { PuzzleContext } from "../models/PuzzleContext.js";
+import { PuzzlePlan } from "./PuzzlePlan.js";
+import { PuzzlePlanBuilder } from "./PuzzlePlanBuilder.js";
+import { IConfig } from "../IConfig.js";
 
 export function chooseRemoveIndex(
   totalPosition: number,
@@ -127,6 +127,8 @@ export class PuzzleGenerator {
       testComplex,
 
       instructionWords,
+
+      levels: this.plan.levels,
     };
 
     return new PuzzleResult(res);

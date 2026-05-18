@@ -3,7 +3,7 @@
   "version": "0.17.7",
   "description": "Generate tests to evaluate the intelligence of large language models.",
   "author": "hello@snowdon.dev",
-  "type": "commonjs",
+  "type": "module",
   "files": [
     "./README.md",
     "./LICENSE",
@@ -32,19 +32,24 @@
   },
   "license": "SEE LICENSE IN LICENSE",
   "bin": {
-    "node-llm-test": "dist/interface/cli.js",
-    "llmtest": "dist/interface/cli.js"
+    "node-llm-test": "dist/interface/cli.cjs",
+    "llmtest": "dist/interface/cli.cjs"
+  },
+  "exports": {
+    ".": "./dist/index.js"
   },
   "main": "dist/index.js",
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
     "test": "jest --workerThreads -b",
     "build": "node esbuild.config.cjs && tsc --emitDeclarationOnly --project tsconfig.build.json",
     "deploy": "prettier src/ --check && npm run build",
-    "check": "tsc --noEmit",
+    "check": "tsc --noEmit --project tsconfig.build.json",
     "prod:test": "jest --coverage --workerThreads -b",
     "prepare": "npm run build",
-    "run": "tsx --tsconfig tsconfig.build.json src/interface/cli.ts",
-    "genwords": "tsx --tsconfig tsconfig.build.json src/interface/genwords.ts",
+    "run": "tsx --tsconfig tsconfig.json src/interface/cli.ts",
     "pretty": "prettier src/ --write",
     "pretty:check": "prettier src/ --check"
   },
@@ -52,19 +57,18 @@
     "@babel/preset-env": "^7.28.0",
     "@babel/preset-typescript": "^7.27.1",
     "@types/jest": "^30.0.0",
-    "@types/node": "^24.0.12",
-    "coverage-badges-cli": "2.1.0",
+    "@types/node": "^25.6.2",
+    "esbuild": "^0.28.0",
     "jest": "^30.0.4",
-    "prettier": "3.6.2",
-    "tinybench": "5.0.1",
+    "prettier": "^3.8.3",
+    "tinybench": "^6.0.1",
     "ts-jest": "^29.4.0",
-    "typescript": "^5.8.3",
     "tsx": "^4.20.6",
-    "esbuild": "^0.25.10"
+    "typescript": "^6.0.3"
   },
   "dependencies": {
     "@types/inquirer": "^9.0.8",
     "commander": "^14.0.0",
-    "inquirer": "^9.0.0"
+    "inquirer": "^13.4.3"
   }
 }

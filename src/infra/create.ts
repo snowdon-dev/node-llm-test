@@ -1,53 +1,38 @@
-import MissingWordRunner from "../app/MissingWordRunner";
-import { enumFlagsToBooleans, Feature, levelMax } from "../domain/levels";
-import { RandomSource } from "./random";
-import * as config from "./config";
-import { AppConfig } from "../app/interface";
+import { LevelsType } from "../domain/levels.js";
+import { IRandom } from "../domain/IRandom.js";
+import * as config from "./config.js";
+import { AppConfig } from "../app/interface.js";
+import {
+  IAssociativityLevelFactory,
+  AssociativityLevelFactory,
+} from "../domain/characterRules/index.js";
+import { defaultIntensity } from "./config.js";
 
-function createConfig(
-  level: number,
+const { maxCycleDepth: defaultMaxCycleDepth, ...configDefaults } = config;
+
+export function createConfig(
+  level: LevelsType,
   pangrams: readonly string[],
   seed: number | null,
+  maxCycleDepth: number = defaultMaxCycleDepth,
 ): AppConfig {
-  validateSeed(seed);
-  validateLevel(level);
-  validatePangrams(pangrams);
-  const levelType = enumFlagsToBooleans(Feature, level);
-  return { ...config, level: levelType, pangrams, seed };
-}
-
-export function createApp(
-  level: number,
-  seed: number | null,
-  inputWords: readonly string[],
-  pangrams: readonly string[],
-) {
-  const config = createConfig(level, pangrams, seed);
-
-  const random = RandomSource.New(
-    seed !== null ? RandomSource.TYPES[0] : RandomSource.TYPES[1],
+  return {
+    ...configDefaults,
+    level,
+    pangrams,
     seed,
-  );
-  return new MissingWordRunner(random, config, inputWords, pangrams);
+    maxCycleDepth,
+    intensity: defaultIntensity,
+  };
 }
 
-const validatePangrams = (list: readonly string[]) => {
-  if (!(list.length >= 1)) {
-    throw new TypeError("Invalid pangram list");
-  }
-};
-
-const validateLevel = (i: number) => {
-  if (!(i >= 0 && i <= levelMax)) {
-    throw new TypeError("Invalid level");
-  }
-};
-
-const validateSeed = (num: number | null) => {
-  const isNum = typeof num === "number";
-  if (isNum && !(num > 0 && num <= 2 ** 31 - 1)) {
-    throw new TypeError("Invalid seed number");
-  } else if (!isNum && num !== null) {
-    throw new TypeError("Invalid seed prop");
-  }
-};
+export function createDefaultFactory(
+  random: IRandom,
+  levelType: LevelsType,
+): IAssociativityLevelFactory {
+  return new AssociativityLevelFactory(
+    { intensity: defaultIntensity },
+    levelType.OUTPUT_SHIFT ? ["ROTN"] : [],
+    random,
+  );
+}

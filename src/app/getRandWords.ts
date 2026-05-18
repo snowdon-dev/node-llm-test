@@ -1,6 +1,6 @@
 import { WordSelector } from "../domain/wordsgen";
-import { FileDictionaryRepository } from "../infra/fileWordRepo";
-import { mulberry32 } from "../infra/random";
+import { FileDictionaryRepository } from "../infra/fileWordRepo.js";
+import { mulberry32 } from "../infra/random.js";
 
 export async function getRandomWords(
   count = 10,

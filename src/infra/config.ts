@@ -1,3 +1,5 @@
 export const maxCycleDepth = 2;
 
-export * from "../config";
+export const defaultIntensity = 1;
+
+export * from "../config.js";

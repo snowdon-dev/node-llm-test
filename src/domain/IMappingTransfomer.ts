@@ -1,5 +1,5 @@
-import { ISymbols } from "./interface";
-import { PuzzleContext } from "./models/PuzzleContext";
+import { ISymbols } from "./interface.js";
+import { PuzzleContext } from "./models/PuzzleContext.js";
 
 export interface IMappingTransfomer {
   create(

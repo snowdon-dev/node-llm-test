@@ -139,7 +139,6 @@ export const instructionSet = {
     //"- Present exclusively that missing mapping entry." +
     "Present only the symbol or symbols that map to find the real word or words",
     "Show the answer as concisely as possible",
-    "Do not ask any questions",
     "The answer must be a strict match with case and character sensitivity",
     //"- Think for as long as needed and only reply when confident.\n"
   ],
@@ -221,13 +220,17 @@ export function isFirstCharCapital(word: string): boolean {
   );
 }
 
-export function rotN(text: string, shift: number) {
+export function rotN(text: string, shift: number): string {
   return text.replace(/[a-zA-Z]/g, function (c) {
     const base = c <= "Z" ? 65 : 97;
     return String.fromCharCode(
       ((((c.charCodeAt(0) - base + shift) % 26) + 26) % 26) + base,
     );
   });
+}
+
+export function generateRotNShift(random: (max: number) => number): number {
+  return random(24) + 1;
 }
 
 export function toBinary(text: string) {

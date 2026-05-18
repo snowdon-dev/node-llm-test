@@ -10,11 +10,29 @@ import {
   lstatSync,
 } from "fs";
 import { program } from "commander";
-import inquirer from "inquirer";
+import inquirer, { type Question } from "inquirer";
 import { finished } from "stream/promises";
-import { module_version } from "../config";
+import { module_version } from "../config.js";
 import { IPuzzleResult, Puzzle, levelMax } from "..";
-import { getRandomSelection, getRandomWords } from "../app/getRandWords";
+import { getRandomSelection, getRandomWords } from "../app/getRandWords.js";
+
+const debug = process.env.APP_DEBUG ? true : false;
+
+const logger = {
+  i: 0,
+  timer(msg?: string) {
+    if (!debug) return () => {};
+    const label = `${this.i++}${msg ? " - " + msg : ""}`;
+    console.time(label);
+    return () => console.timeEnd(label);
+  },
+  debug(...msg: string[]) {
+    if (!debug) return;
+    console.debug(...msg);
+  },
+};
+
+const closeAppStartTimer = logger.timer("node-llm-test app start");
 
 // TODO: allow writing a schemma and calling the API
 program
@@ -42,211 +60,80 @@ program
   .action(run);
 
 program
+  .command("wordsgen")
+  .description("Generate a wordlist compatible file")
+  .option("--number <integer>", "The number of words to generate", "300")
+  .action(async (options) => {
+    const num = parseInt(options.number);
+    if (Number.isNaN(num)) {
+      console.error("Error: --number must be a valid integer");
+      closeProcess(1);
+    }
+
+    try {
+      const words = await getRandomWords(num);
+      console.log(JSON.stringify(words));
+      closeProcess();
+    } catch (err) {
+      console.error("Error:", (err as Error).message);
+      closeProcess(1);
+    }
+  });
+
+program
   .command("version")
   .description("Print the version")
   .action(() => {
     console.log("node-llm-test@" + module_version);
-    process.exit(0);
+    closeProcess();
   });
 
 program.parse(process.argv);
 
+interface IAnswers {
+  number: number;
+  write: boolean;
+  level: number;
+  seed?: number;
+  print: boolean;
+  wordlistFile?: string;
+  answer?: string;
+  noAnswer: boolean;
+  verbose: boolean;
+  exludeinfo: boolean;
+}
+
 async function run(options: any) {
-  let answers = {
-    number: parseInt(options.number, 10),
-    write: options.write,
-    level: parseInt(options.level, 10),
-    seed: options.seed ? parseInt(options.seed, 10) : undefined,
-    print:
-      options.print &&
-      (typeof options.answer === "string" ? false : options.print),
-    wordlistFile: options.wordlistFile,
-    answer: typeof options.answer === "string" ? options.answer : undefined,
-    noAnswer: options.answer === false,
-    verbose: options.verbose,
-    exludeinfo: options.exludeinfo === true,
-  };
+  const closeAppStartup = logger.timer("node-llm-test app startup timer");
+  const {
+    number,
+    write,
+    level,
+    seed,
+    print,
+    wordlistFile,
+    answer,
+    noAnswer,
+    verbose,
+  } = await readAnswers(options);
 
-  // TODO: validate args when not interactive
-
-  if (typeof answers.answer === "string") {
-    if (options.interactive) {
-      console.error("--interactive option and answer options are incompatible");
-      process.exit(1);
-    }
-    if (answers.write) {
-      console.error("--write option and answer options are incompatible");
-      process.exit(1);
-    }
-  }
-
-  if (options.interactive) {
-    const questions = [
-      {
-        type: "input",
-        name: "number",
-        message: "Enter the number of words in the wordlist:",
-        default: answers.number,
-        validate: (value: string) => {
-          const num = parseInt(value, 10);
-          if (Number.isNaN(num)) {
-            return "Please enter a valid integer.";
-          }
-          return true;
-        },
-        filter: (value: string) => parseInt(value, 10),
-      },
-      {
-        type: "confirm",
-        name: "writeToFile",
-        message: "Write to a file?",
-        default: !!answers.write,
-      },
-      {
-        type: "input",
-        name: "write",
-        message: "Enter the file path (or leave blank for a temporary file):",
-        when: (answers: { writeToFile: boolean }) => answers.writeToFile,
-        default: typeof answers.write === "string" ? answers.write : "",
-      },
-      {
-        type: "input",
-        name: "level",
-        message: `Enter the level (0-${levelMax}):`,
-        default: answers.level,
-        validate: (value: string) => {
-          const num = parseInt(value, 10);
-          if (Number.isNaN(num) || num < 0 || num > levelMax) {
-            return `Please enter an integer between 0 and ${levelMax}.`;
-          }
-          return true;
-        },
-        filter: (value: string) => parseInt(value, 10),
-      },
-      {
-        type: "input",
-        name: "seed",
-        message: "Enter a seed (or leave blank for a random seed):",
-        default: answers.seed,
-        validate: (value: string) => {
-          if (value === "") return true;
-          const num = parseInt(value, 10);
-          if (Number.isNaN(num) || num < 0 || num > 2 ** 31 - 1) {
-            return `Please enter an integer between 0 and ${2 ** 31 - 1}.`;
-          }
-          return true;
-        },
-        filter: (value: string) =>
-          value === "" ? undefined : parseInt(value, 10),
-      },
-      {
-        type: "confirm",
-        name: "print",
-        message: "Do not print the output for the LLM?",
-        default: answers.print,
-      },
-      {
-        type: "input",
-        name: "wordlistFile",
-        message:
-          "Enter the path to a wordlist file (or leave blank to use default):",
-        default: answers.wordlistFile,
-      },
-    ];
-
-    const interactiveAnswers = await inquirer.prompt(questions);
-    answers = { ...answers, ...interactiveAnswers };
-  }
-
-  const { number, write, level, seed, print, wordlistFile, answer, noAnswer } =
-    answers;
-
-  let targetFilePath: string | null = null;
-  if (write) {
-    const fileName = `sd_llmtest_${Date.now()}.txt`;
-    if (typeof write === "string" && write.length > 0) {
-      let tmpPath = resolve(write);
-      const parentDir = dirname(tmpPath);
-      const hasParent = existsSync(parentDir);
-      if (!hasParent) {
-        console.error("Invalid write target - create the parent directory");
-        process.exit(1);
-      }
-      if (existsSync(tmpPath)) {
-        if (lstatSync(tmpPath).isDirectory()) {
-          tmpPath = join(tmpPath, fileName);
-        } else {
-          console.error("File already exists at the given path: " + tmpPath);
-          process.exit(1);
-        }
-      }
-
-      targetFilePath = tmpPath;
-    } else {
-      const tempDir = tmpdir();
-      targetFilePath = join(tempDir, fileName);
-    }
-  }
-
+  const targetFilePath: string | null = write ? findWritePath(write) : null;
   const seedToUse =
     seed === undefined ? Math.floor(Math.random() * (2 ** 31 - 1)) : seed;
+  const englishWords = await readWordList(seedToUse, number, wordlistFile);
 
-  let englishWords: string[];
-  if (wordlistFile) {
-    try {
-      const fileExtension = extname(wordlistFile).toLowerCase();
-      let fileContent = readFileSync(wordlistFile, "utf-8");
-
-      if (fileExtension === ".json") {
-        try {
-          const jsonData = JSON.parse(fileContent);
-          if (
-            Array.isArray(jsonData) &&
-            jsonData.every((item) => typeof item === "string")
-          ) {
-            englishWords = jsonData;
-          } else {
-            console.error(
-              "JSON file does not contain a valid array of strings.",
-            );
-            process.exit(1);
-          }
-        } catch (jsonError) {
-          console.error(
-            `Error parsing JSON wordlist file: ${jsonError.message}`,
-          );
-          process.exit(1);
-        }
-      } else {
-        englishWords = getRandomSelection(
-          fileContent.split(/\s+/).filter(Boolean),
-          number,
-          seedToUse,
-        );
-      }
-
-      if (englishWords.length === 0) {
-        console.error(
-          "The provided wordlist file is empty or contains no valid words.",
-        );
-        process.exit(1);
-      }
-    } catch (error) {
-      console.error(`Error reading wordlist file: ${error.message}`);
-      process.exit(1);
-    }
-  } else {
-    englishWords = await getRandomWords(number, seedToUse);
-  }
+  closeAppStartup();
 
   let puzzle: Puzzle, result: IPuzzleResult;
   try {
+    const closeResultTimer = logger.timer("node-llm-test result timer");
     puzzle = Puzzle.New(seedToUse, level, englishWords);
     result = puzzle.result();
+    closeResultTimer();
   } catch (e) {
     if (e instanceof TypeError) {
       console.error(e.message);
-      process.exit(1);
+      closeProcess(1);
     }
     throw e;
   }
@@ -261,7 +148,7 @@ async function run(options: any) {
     });
     writeStream.on("error", (err) => {
       console.error("Error writing to file:", err);
-      process.exit(1);
+      closeProcess(1);
     });
     writerFn = function (...outs: string[]) {
       const lws = writeStream;
@@ -280,7 +167,7 @@ async function run(options: any) {
     writeStream.end();
     await finished(writeStream);
     writeStream = null;
-    process.exit();
+    closeProcess();
   };
   if (writeStream !== null) {
     process.on("SIGINT", endWriteStream);
@@ -288,7 +175,9 @@ async function run(options: any) {
   }
 
   if (print) {
+    const closePrintTimer = logger.timer("node-llm-test print");
     puzzle.print(result, writerFn);
+    closePrintTimer();
   }
 
   if (writeStream !== null) {
@@ -301,7 +190,7 @@ async function run(options: any) {
 
   console.log("\n---- do not copy the following into the LLM\n" + msg);
 
-  if (answers.verbose) {
+  if (verbose) {
     console.log("expression: ", JSON.stringify(result.expression, null, 1));
     console.log(
       "symbol expression: ",
@@ -317,11 +206,12 @@ async function run(options: any) {
   }
 
   if (noAnswer) {
-    process.exit();
+    closeProcess();
   }
 
   if (typeof answer === "string") {
-    return checkAnswerSync(puzzle, result, answer);
+    checkAnswerSync(puzzle, result, answer);
+    closeProcess();
   }
 
   let rl: Interface | null = createInterface({
@@ -337,7 +227,12 @@ async function run(options: any) {
   process.on("SIGTERM", closeSdInterface);
 
   await checkAnswer(rl, puzzle, result);
-  process.exit();
+  closeProcess();
+}
+
+function closeProcess(code: number = 0): never {
+  closeAppStartTimer();
+  process.exit(code);
 }
 
 function getCorrectMessage() {
@@ -370,13 +265,13 @@ function checkAnswerSync(
   console.log("Your provided answer: " + answerIn + "\n");
   if (answer.exact) {
     console.log(getCorrectMessage());
-    process.exit();
+    closeProcess();
   } else if (answer.possible) {
     console.log(getPossibleMessage(result, answer));
-    process.exit();
+    closeProcess();
   } else {
     console.log(getIncorrectMessage(result));
-    process.exit(2);
+    closeProcess(2);
   }
 }
 
@@ -409,4 +304,197 @@ async function checkAnswer(
     }
   }
   return true;
+}
+
+async function readAnswers(options: any): Promise<IAnswers> {
+  let answers: IAnswers = {
+    number: parseInt(options.number, 10),
+    write: options.write,
+    level: parseInt(options.level, 10),
+    seed: options.seed ? parseInt(options.seed, 10) : undefined,
+    print:
+      options.print &&
+      (typeof options.answer === "string" ? false : options.print),
+    wordlistFile: options.wordlistFile,
+    answer: typeof options.answer === "string" ? options.answer : undefined,
+    noAnswer: options.answer === false,
+    verbose: options.verbose,
+    exludeinfo: options.exludeinfo === true,
+  };
+
+  // TODO: validate args when not interactive
+
+  if (typeof answers.answer === "string") {
+    if (options.interactive) {
+      console.error("--interactive option and answer options are incompatible");
+      closeProcess(1);
+    }
+    if (answers.write) {
+      console.error("--write option and answer options are incompatible");
+      closeProcess(1);
+    }
+  }
+
+  return {
+    ...answers,
+    ...(options.interactive ? await readInteractiveArgs(answers) : {}),
+  };
+}
+
+async function readInteractiveArgs(answers: IAnswers) {
+  const questions: Question[] = [
+    {
+      type: "input",
+      name: "number",
+      message: "Enter the number of words in the wordlist:",
+      default: answers.number,
+      validate: (value: string) => {
+        const num = parseInt(value, 10);
+        if (Number.isNaN(num)) {
+          return "Please enter a valid integer.";
+        }
+        return true;
+      },
+      filter: (value: string) => parseInt(value, 10),
+    },
+    {
+      type: "confirm",
+      name: "writeToFile",
+      message: "Write to a file?",
+      default: !!answers.write,
+    },
+    {
+      type: "input",
+      name: "write",
+      message: "Enter the file path (or leave blank for a temporary file):",
+      when: (answers) => answers.writeToFile,
+      default: typeof answers.write === "string" ? answers.write : "",
+    },
+    {
+      type: "input",
+      name: "level",
+      message: `Enter the level (0-${levelMax}):`,
+      default: answers.level,
+      validate: (value: string) => {
+        const num = parseInt(value, 10);
+        if (Number.isNaN(num) || num < 0 || num > levelMax) {
+          return `Please enter an integer between 0 and ${levelMax}.`;
+        }
+        return true;
+      },
+      filter: (value: string) => parseInt(value, 10),
+    },
+    {
+      type: "input",
+      name: "seed",
+      message: "Enter a seed (or leave blank for a random seed):",
+      default: answers.seed,
+      validate: (value: string) => {
+        if (value === "") return true;
+        const num = parseInt(value, 10);
+        if (Number.isNaN(num) || num < 0 || num > 2 ** 31 - 1) {
+          return `Please enter an integer between 0 and ${2 ** 31 - 1}.`;
+        }
+        return true;
+      },
+      filter: (value: string) =>
+        value === "" ? undefined : parseInt(value, 10),
+    },
+    {
+      type: "confirm",
+      name: "print",
+      message: "Do not print the output for the LLM?",
+      default: answers.print,
+    },
+    {
+      type: "input",
+      name: "wordlistFile",
+      message:
+        "Enter the path to a wordlist file (or leave blank to use default):",
+      default: answers.wordlistFile,
+    },
+  ];
+
+  return await inquirer.prompt(questions);
+}
+
+function findWritePath(write: any): string | null {
+  const fileName = `sd_llmtest_${Date.now()}.txt`;
+  if (typeof write === "string" && write.length > 0) {
+    let tmpPath = resolve(write);
+    const parentDir = dirname(tmpPath);
+    const hasParent = existsSync(parentDir);
+    if (!hasParent) {
+      console.error("Invalid write target - create the parent directory");
+      process.exit(1);
+    }
+    if (existsSync(tmpPath)) {
+      if (lstatSync(tmpPath).isDirectory()) {
+        tmpPath = join(tmpPath, fileName);
+      } else {
+        console.error("File already exists at the given path: " + tmpPath);
+        process.exit(1);
+      }
+    }
+
+    return tmpPath;
+  } else {
+    const tempDir = tmpdir();
+    return join(tempDir, fileName);
+  }
+}
+
+async function readWordList(
+  seedToUse: number,
+  number?: number,
+  wordlistFile?: string,
+): Promise<string[]> {
+  let englishWords: string[];
+  if (wordlistFile) {
+    try {
+      const fileExtension = extname(wordlistFile).toLowerCase();
+      let fileContent = readFileSync(wordlistFile, "utf-8");
+
+      if (fileExtension === ".json") {
+        try {
+          const jsonData = JSON.parse(fileContent);
+          if (
+            Array.isArray(jsonData) &&
+            jsonData.every((item) => typeof item === "string")
+          ) {
+            englishWords = jsonData;
+          } else {
+            console.error(
+              "JSON file does not contain a valid array of strings.",
+            );
+            process.exit(1);
+          }
+        } catch (jsonError) {
+          console.error(
+            `Error parsing JSON wordlist file: ${(jsonError as Error).message}`,
+          );
+          process.exit(1);
+        }
+      } else {
+        englishWords = getRandomSelection(
+          fileContent.split(/\s+/).filter(Boolean),
+          number,
+          seedToUse,
+        );
+      }
+
+      if (englishWords.length === 0) {
+        console.error(
+          "The provided wordlist file is empty or contains no valid words.",
+        );
+        closeProcess(1);
+      }
+      return englishWords;
+    } catch (error) {
+      console.error(`Error reading wordlist file: ${(error as Error).message}`);
+      closeProcess(1);
+    }
+  } else {
+    return await getRandomWords(number, seedToUse);
+  }
 }

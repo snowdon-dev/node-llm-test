@@ -1,5 +1,5 @@
-import { PuzzleContext } from "../models/PuzzleContext";
-import { IContextSource, SymbolMutable } from "./interface";
+import { PuzzleContext } from "../models/PuzzleContext.js";
+import { IContextSource, SymbolMutable } from "./interface.js";
 
 enum BucketType {
   OTHER = "other",

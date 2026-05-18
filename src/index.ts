@@ -1,9 +1,13 @@
-export { Puzzle } from "./infra/api";
+export { Puzzle, PuzzleBuilder } from "./infra/api.js";
 
-export * from "./domain/interface";
+export * from "./domain/interface.js";
 
-export { Feature, levelMax } from "./domain/levels";
+export { Feature, levelMax } from "./domain/levels.js";
 
-export { pangramsDefault } from "./domain/characters";
+export { pangramsDefault } from "./domain/characters.js";
 
-export * from "./config";
+export type { IRandom } from "./domain/IRandom.js";
+
+export { getRandomWords } from "./app/getRandWords.js";
+
+export * from "./config.js";
