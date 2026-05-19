@@ -28,11 +28,11 @@ export class AssociativityLevelFactory implements IAssociativityLevelFactory {
       intensity: 1,
     },
     startRuleTypes: AssociativityLevelExtraType[],
-    private readonly random?: IRandom,
+    private readonly random: IRandom,
   ) {
     startRuleTypes.forEach((type) => {
-      if (type === "ROTN" && this.random) {
-        this.rotNShift = generateRotNShift(() => this.random!.rand(25));
+      if (type === "ROTN") {
+        this.rotNShift = generateRotNShift(() => this.random.rand(25));
         this.startRules.push(new RotN(this.rotNShift));
       }
     });

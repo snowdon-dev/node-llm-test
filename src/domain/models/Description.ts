@@ -32,12 +32,17 @@ const insertPairs = (
   random: IRandom,
 ) => {
   let arr = str.split("");
-  let pos = 0;
 
+  // an opening is already going to be the first and last character
+  // so we need to open or close these aswell
+  let openPos = random.rand(arr.length + 1);
+  arr.splice(openPos, 0, opening);
+
+  let pos = openPos;
   for (let i = 0; i < count; i++) {
     if (pos >= arr.length) break;
-    // opening quote somewhere from current position forward
-    const openPos = pos + random.rand(arr.length - pos + 1);
+    // opening quote after the last closing quote
+    openPos = pos;
     arr.splice(openPos, 0, opening);
 
     // closing quote must be after opening
@@ -48,6 +53,8 @@ const insertPairs = (
     // continue after closing quote
     pos = closePos + 1;
   }
+
+  arr.splice(pos, 0, opening);
 
   return arr.join("");
 };
@@ -70,7 +77,7 @@ export class Description {
     coding_madness: boolean,
   ): string {
     let { opening, closing } = poorCodingStandards
-      ? delms[Math.floor(Math.random() * delms.length)]
+      ? delms[Math.floor(this.presentationNoiseRandom.next() * delms.length)]
       : delms[0];
 
     if (coding_madness) {
