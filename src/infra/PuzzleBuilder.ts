@@ -97,6 +97,7 @@ export class PuzzleBuilder {
         null,
         this._maxCycleDepth,
       );
+      // TODO: seed container when using custom random source
       return new Puzzle({
         runner: new MissingWordRunner(
           this._random,
@@ -165,7 +166,7 @@ export class Puzzle implements ILLMTest {
   }
 
   /** Run the full game and return the result used. */
-  public run(output: (...outs: string[]) => unknown) {
+  public run(output: (...outs: string[]) => unknown): IPuzzleResult {
     const result = this.result();
     this.print(result, output);
     return result;
@@ -178,15 +179,26 @@ export class Puzzle implements ILLMTest {
   public print(
     result: IPuzzleResult = this.result(),
     output: (...outs: string[]) => unknown,
-  ) {
+  ): void {
     this.game.print(result, output);
   }
 
-  public answer(result: IPuzzleResult = this.result(), strIn: string) {
+  public printAsString(result: IPuzzleResult = this.result()): string {
+    let str = "";
+    const writerFunc = (...outs: string[]) =>
+      outs.forEach((out) => (str += out));
+    this.print(result, writerFunc);
+    return str;
+  }
+
+  public answer(
+    result: IPuzzleResult = this.result(),
+    strIn: string,
+  ): ReturnType<IPuzzleResult["answer"]> {
     return result.answer(strIn);
   }
 
-  public printWork(result: IPuzzleResult = this.result()) {
+  public printWork(result: IPuzzleResult = this.result()): string {
     const { headers, rows } = result.wordTable();
     return asciiTable(headers, rows);
   }
@@ -196,7 +208,7 @@ export class Puzzle implements ILLMTest {
   }
 }
 
-function asciiTable(headers: string[], rows: string[][]) {
+function asciiTable(headers: string[], rows: string[][]): string {
   const colWidths = headers.map((h, i) => {
     return Math.max(h.length, ...rows.map((r) => String(r[i]).length));
   });

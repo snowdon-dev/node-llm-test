@@ -36,5 +36,3 @@ jobs:
 
       - name: Formatting checks
         run: npm run pretty:check
-
-      - run: mkdir -p coverage/site/badges/

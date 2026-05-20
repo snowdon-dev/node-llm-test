@@ -24,7 +24,7 @@ const delms: Delm[] = [
 
 /** TODO: bias towards the end of the string
  */
-const insertPairs = (
+export const insertPairs = (
   str: string,
   count: number,
   opening: string,
@@ -36,9 +36,9 @@ const insertPairs = (
   // an opening is already going to be the first and last character
   // so we need to open or close these aswell
   let openPos = random.rand(arr.length + 1);
-  arr.splice(openPos, 0, opening);
+  arr.splice(openPos, 0, closing);
 
-  let pos = openPos;
+  let pos = openPos + 1;
   for (let i = 0; i < count; i++) {
     if (pos >= arr.length) break;
     // opening quote after the last closing quote
@@ -46,7 +46,8 @@ const insertPairs = (
     arr.splice(openPos, 0, opening);
 
     // closing quote must be after opening
-    const closePos = openPos + 1 + random.rand(arr.length - openPos);
+    const rand = random.rand(arr.length - openPos);
+    const closePos = openPos + 1 + rand;
 
     arr.splice(closePos, 0, closing);
 

@@ -69,18 +69,9 @@ export class PuzzleResult implements IPuzzleResult {
   }
 
   protected static ANSWER_FORMAT = /^[A-Za-z]+(?: [A-Za-z]+)?$/;
+  protected static DONT_KNOW_STR = "I do not know";
 
   answer(strIn: string): AnswerResult {
-    // TODO: Add don't know variants
-    if (!this.levels.EXCLUDE_DONT_KNOW && strIn === "I do not know") {
-      return {
-        exact: false,
-        possible: false,
-        possibleReal: undefined,
-        correctFormat: true,
-        dontKnow: true,
-      };
-    }
     const correctFormat = PuzzleResult.ANSWER_FORMAT.test(strIn);
     if (strIn === this.correctAnswer) {
       // if the word equals the correct word. HURRAH
@@ -90,8 +81,22 @@ export class PuzzleResult implements IPuzzleResult {
         correctFormat,
       };
     }
+    const wordSequence = this.getReal(strIn); // token to real
+    if (
+      !this.levels.EXCLUDE_DONT_KNOW &&
+      strIn === PuzzleResult.DONT_KNOW_STR &&
+      wordSequence.str !== PuzzleResult.DONT_KNOW_STR
+    ) {
+      // TODO: Add don't know variants
+      return {
+        exact: false,
+        possible: false,
+        possibleReal: undefined,
+        correctFormat: true,
+        dontKnow: true,
+      };
+    }
     if (correctFormat) {
-      const wordSequence = this.getReal(strIn); // token to real
       if (wordSequence === undefined) {
         return { exact: false, possible: false, correctFormat };
       }

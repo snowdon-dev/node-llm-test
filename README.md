@@ -3,7 +3,7 @@
 ![Build
 Status](https://github.com/snowdon-dev/node-llm-test/actions/workflows/main-push.yaml/badge.svg)
 ![Release
-Status](https://github.com/snowdon-dev/node-llm-test/actions/workflows/main-eelase.yaml/badge.svg)
+Status](https://github.com/snowdon-dev/node-llm-test/actions/workflows/main-release.yaml/badge.svg)
 ![Code Scanning](https://github.com/snowdon-dev/node-llm-test/actions/workflows/codeql-analysis.yaml/badge.svg?event=push)
 ![Coverage Status](https://snowdon-dev.github.io/node-llm-test/badges/badges.svg)
 [![Npm version](https://img.shields.io/npm/v/node-llm-test.svg)](https://www.npmjs.com/package/node-llm-test)
@@ -85,8 +85,7 @@ Or:
 ```javascript
 import { Puzzle, Feature } from "node-llm-test";
 const puzzle = Puzzle.New();
-const result = puzzle.result();
-puzzle.print(result, console.log);
+const result = puzzle.run(console.log);
 const answer = puzzle.answer(result, "someanswer");
 ```
 
@@ -386,7 +385,7 @@ async function runInCycle() {
 Use the builder pattern to configure puzzles with a custom random source:
 
 ```javascript
-import { Puzzle, PuzzleBuilder, RandomSource } from "node-llm-test";
+import { Puzzle, PuzzleBuilder, RandomSource, Feature } from "node-llm-test";
 
 // using Puzzle.Builder (static property - same class as PuzzleBuilder)
 const puzzle1 = new Puzzle.Builder().withSeed(12345).withLevel(2).build();
