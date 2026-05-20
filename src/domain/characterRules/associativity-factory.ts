@@ -39,6 +39,8 @@ export class AssociativityLevelFactory implements IAssociativityLevelFactory {
   }
 
   create(type: AllTypes, random: IRandom): IAssociativityLevel {
+    // TODO: levels should not always mutate all characters
+    // const mutatePercent = this.random(100);
     switch (type) {
       case "NONE":
         return new AssociativityLevel(type, [...this.startRules]);

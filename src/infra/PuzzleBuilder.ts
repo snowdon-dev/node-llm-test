@@ -185,8 +185,10 @@ export class Puzzle implements ILLMTest {
 
   public printAsString(result: IPuzzleResult = this.result()): string {
     let str = "";
-    const writerFunc = (...outs: string[]) =>
+    const writerFunc = (...outs: string[]) => {
       outs.forEach((out) => (str += out));
+      str += '\n';
+    }
     this.print(result, writerFunc);
     return str;
   }
