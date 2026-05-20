@@ -1,4 +1,4 @@
-name: Main push actions
+name: Release ${{ github.ref_name }}
 
 on:
   push:
