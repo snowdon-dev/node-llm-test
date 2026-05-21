@@ -49,18 +49,38 @@ describe("ContextSource", () => {
   describe("rand not", () => {
     let source: ContextSource;
 
+    const createSixWordContext = () => ({
+      chosen: ["a", "b", "c"] as readonly string[],
+      active: [] as readonly string[],
+      otherWords: ["d", "e", "f"] as readonly string[],
+      totalWordsBuckets: [
+        ["d", "e", "f"],
+        ["a", "b", "c"],
+      ],
+      minCount: 3,
+      totalWords: ["a", "b", "c", "d", "e", "f"],
+    });
+
     it("works", () => {
       source = new ContextSource(createContext());
       const res = source.randNot(0, ["the"]);
       expect(res).toBe("one");
     });
 
-    it("missing second word", () => {
-      const ctx = createContext();
+    it("returns excluded word when 4 of 6 excluded (exploit)", () => {
+      const ctx = createSixWordContext();
       source = new ContextSource(ctx);
-      const excludes = ["the", "one"];
+      const excludes = ["a", "b", "c", "d"];
       const res = source.randNot(0, excludes);
       expect(excludes.includes(res)).toBe(true);
+    });
+
+    it("returns non-excluded word with 2 excluded out of 6 (valid)", () => {
+      const ctx = createSixWordContext();
+      source = new ContextSource(ctx);
+      const excludes = ["a", "b"];
+      const res = source.randNot(0, excludes);
+      expect(excludes.includes(res)).toBe(false);
     });
 
     it("finds third word", () => {
@@ -145,5 +165,35 @@ describe("ContextSource", () => {
       expect(res).toStrictEqual(["one"]);
       expect(source.next(1)).toBe(false);
     });
+  });
+});
+
+describe("ContextSource - read exceeds 2", () => {
+  it("throws when read length exceeds 2", () => {
+    const ctx = {
+      chosen: ["a", "b", "c"] as readonly string[],
+      active: [] as readonly string[],
+      otherWords: [] as readonly string[],
+      totalWordsBuckets: [["a", "b", "c"]],
+      totalWords: ["a", "b", "c"],
+      minCount: 3,
+    };
+    const source = new ContextSource(ctx as any);
+    expect(() => source.read(3)).toThrow("Read length exceeded");
+  });
+});
+
+describe("ContextSource - peek with null bucket", () => {
+  it("returns null when no current bucket", () => {
+    const ctx = {
+      chosen: [] as readonly string[],
+      active: [] as readonly string[],
+      otherWords: [] as readonly string[],
+      totalWordsBuckets: [],
+      totalWords: [],
+      minCount: 0,
+    };
+    const source = new ContextSource(ctx as any);
+    expect(source.peek(0)).toBeNull();
   });
 });

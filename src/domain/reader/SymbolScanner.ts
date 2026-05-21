@@ -105,6 +105,7 @@ export class SymbolScanner {
     const idx = this.random.rand(this.source.all().length - 1);
     const consumedWords: string[] = [];
     if (nextWord !== null) consumedWords.push(nextWord);
+    // TODO: this logic seems a little flaky
     const other = this.source.randNot(idx, consumedWords);
     consumedWords.push(other);
     let vals: [string, string] = [words.els[0], other];

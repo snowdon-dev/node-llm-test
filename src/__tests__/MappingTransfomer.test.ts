@@ -112,3 +112,25 @@ describe("MappingTransformer", () => {
     expect(usedWords.size).toBe(wordsSet.size);
   });
 });
+
+describe("MappingTransformer - depth > 1", () => {
+  it("creates getter with depth > 1", () => {
+    const random = RandomSource.SimpleSource(0);
+    const mapper = new MappingTransformer(random, {
+      multiInput: false,
+      multiTokens: false,
+    });
+    const ctx: PuzzleContext = {
+      chosen: ["a", "b", "c"] as readonly string[],
+      active: [] as readonly string[],
+      otherWords: [] as readonly string[],
+      totalWordsBuckets: [["a", "b", "c"]],
+      minCount: 3,
+      totalWords: ["a", "b", "c"],
+    };
+    const result = mapper.create(ctx, 2, 0);
+    expect(result.getToken("a")).toBeDefined();
+    expect(result.getToken("b")).toBeDefined();
+    expect(result.getToken("c")).toBeDefined();
+  });
+});

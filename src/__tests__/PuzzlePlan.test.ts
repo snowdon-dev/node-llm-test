@@ -13,6 +13,7 @@ import { IRandom } from "../domain/IRandom";
 import {
   buildSymbolMapper,
   generatePartialTokenized,
+  mapStringsDeep,
 } from "../domain/services/PuzzlePlanBuilder";
 
 describe("generatePartialTokenized", () => {
@@ -212,5 +213,95 @@ describe("buildSymbolMapper", () => {
     expect(toBinary).toHaveBeenCalledTimes(1);
     // rotN returns 'A_rot6', toBinary returns 'bin(A_rot6)'
     expect(mapped).toEqual(["bin(A_rot6)"]);
+  });
+});
+
+describe("PuzzlePlanBuilder - mapStringsDeep", () => {
+  it("maps string values through function", () => {
+    const result = mapStringsDeep({ a: "hello", b: "world" }, (s) =>
+      s.toUpperCase(),
+    );
+    expect(result).toEqual({ a: "HELLO", b: "WORLD" });
+  });
+
+  it("maps nested objects", () => {
+    const result = mapStringsDeep({ a: { b: "test" } }, (s) => s + "!");
+    expect(result).toEqual({ a: { b: "test!" } });
+  });
+
+  it("maps arrays of strings", () => {
+    const result = mapStringsDeep(["a", "b"], (s) => s + s);
+    expect(result).toEqual(["aa", "bb"]);
+  });
+
+  it("handles null values", () => {
+    const result = mapStringsDeep({ a: null }, (s) => s);
+    expect(result).toEqual({ a: null });
+  });
+
+  it("handles number values", () => {
+    const result = mapStringsDeep({ a: 42 }, (s) => s);
+    expect(result).toEqual({ a: 42 });
+  });
+
+  it("handles arrays in nested objects", () => {
+    const result = mapStringsDeep({ a: ["x", "y"] }, (s) => s + s);
+    expect(result).toEqual({ a: ["xx", "yy"] });
+  });
+});
+
+describe("PuzzlePlanBuilder - generatePartialTokenized", () => {
+  it("generates partial when isPartialReason is true with single element", () => {
+    const rand: IRandom = {
+      next: jest.fn(),
+      rand: jest.fn(),
+      bool: jest.fn().mockReturnValue(true),
+      randOrder: jest.fn(),
+    };
+    const result = generatePartialTokenized(
+      true,
+      [["a", "b"], ["c"]],
+      0,
+      1,
+      1,
+      rand,
+    );
+    expect(result).toEqual(["a", "c"]);
+  });
+
+  it("returns [replacement] when rand.bool returns false for 2-element", () => {
+    const rand: IRandom = {
+      next: jest.fn(),
+      rand: jest.fn(),
+      bool: jest.fn().mockReturnValue(false),
+      randOrder: jest.fn(),
+    };
+    const result = generatePartialTokenized(
+      true,
+      [
+        ["a", "b"],
+        ["c", "d"],
+      ],
+      0,
+      1,
+      1,
+      rand,
+    );
+    expect(result).toEqual(["d"]);
+  });
+});
+
+describe("buildSymbolMapper - edge cases", () => {
+  it("handles type 0 with indirectSymbolsFlag=false returns none", () => {
+    const rand = jest.fn();
+    const result = buildSymbolMapper(rand, false);
+    expect(result.options).toEqual({ type: "none" });
+  });
+
+  it("handles type 1 with rand returning large value", () => {
+    const rand = jest.fn().mockReturnValueOnce(0).mockReturnValueOnce(24);
+    const result = buildSymbolMapper(rand, true);
+    expect(result.options.type).toBe("rot");
+    expect((result.options as any).rotNNum).toBe(25);
   });
 });

@@ -178,3 +178,196 @@ describe("Description", () => {
     it.skip("work", () => {});
   });
 });
+
+const expressionDefinition = [
+  ExpressionPart.OLD_OPARAND,
+  ExpressionPart.OPERATOR,
+  ExpressionPart.NEW_OPARAND,
+] as [ExpressionPart, ExpressionPart, ExpressionPart];
+
+describe("Description - getMappingMessage", () => {
+  it("handles coding_madness with oldS/newS", () => {
+    const randVals = [0, 0, 0, 0, 0, 0, 0];
+    let idx = 0;
+    const mockRandom: IRandom = {
+      next: jest.fn(() => 0.1),
+      rand: jest.fn((n: number) => {
+        const v = randVals[idx++ % randVals.length];
+        return v % (n + 1);
+      }),
+      bool: jest.fn(() => false),
+      randOrder: jest.fn(<T extends unknown[]>(arr: T) => arr),
+    };
+    const desc = new Description(mockRandom, mockRandom);
+    const msg = desc.getMappingMessage(
+      "the",
+      "quick",
+      "=",
+      expressionDefinition,
+      0,
+      0,
+      true,
+      false,
+      true,
+    );
+    expect(msg).toBeTruthy();
+    expect(msg.length).toBeGreaterThan(0);
+  });
+
+  it("handles expressionChange='order' and shouldChangeOrder=true", () => {
+    const mockRandom: IRandom = {
+      next: jest.fn(() => 0),
+      rand: jest.fn(() => 0),
+      bool: jest.fn(() => false),
+      randOrder: jest.fn(<T extends unknown[]>(arr: T) => arr),
+    };
+    const desc = new Description(mockRandom);
+    const msg = desc.getMappingMessage(
+      "the",
+      "quick",
+      "=",
+      expressionDefinition,
+      0,
+      1,
+      false,
+      "order",
+      false,
+    );
+    expect(msg).toContain("=");
+    expect(msg).toContain("quick");
+    expect(msg).toContain("the");
+  });
+
+  it("handles expressionChange='reverse' and shouldChangeOrder=true", () => {
+    const mockRandom: IRandom = {
+      next: jest.fn(() => 0),
+      rand: jest.fn(() => 0),
+      bool: jest.fn(() => false),
+      randOrder: jest.fn(<T extends unknown[]>(arr: T) => arr),
+    };
+    const desc = new Description(mockRandom);
+    const msg = desc.getMappingMessage(
+      "the",
+      "quick",
+      "=",
+      expressionDefinition,
+      0,
+      1,
+      false,
+      "reverse",
+      false,
+    );
+    expect(msg).toBeTruthy();
+  });
+
+  it("handles poorCodingStandards with random delimiters", () => {
+    const mockRandom: IRandom = {
+      next: jest.fn(() => 0.9),
+      rand: jest.fn(() => 0),
+      bool: jest.fn(() => false),
+      randOrder: jest.fn(<T extends unknown[]>(arr: T) => arr),
+    };
+    const desc = new Description(mockRandom);
+    const msg = desc.getMappingMessage(
+      "the",
+      "quick",
+      "=",
+      expressionDefinition,
+      0,
+      0,
+      true,
+      false,
+      false,
+    );
+    expect(msg).toBeTruthy();
+  });
+});
+
+describe("Description - getInstructionsMessage", () => {
+  it("includes indirect symbols when flag is true", () => {
+    const mockRandom: IRandom = {
+      next: jest.fn(),
+      rand: jest.fn(() => 0),
+      bool: jest.fn(() => false),
+      randOrder: jest.fn(<T extends unknown[]>(arr: T) => arr),
+    };
+    const desc = new Description(mockRandom);
+    const result = desc.getInstructionsMessage(
+      true,
+      instructionSet,
+      false,
+      true,
+    );
+    expect(result.join(" ")).toContain("Omit");
+  });
+
+  it("does not shuffle when random is false", () => {
+    const mockRandom: IRandom = {
+      next: jest.fn(),
+      rand: jest.fn(() => 0),
+      bool: jest.fn(() => false),
+      randOrder: jest.fn(<T extends unknown[]>(arr: T) => arr),
+    };
+    const desc = new Description(mockRandom);
+    const result = desc.getInstructionsMessage(
+      false,
+      instructionSet,
+      false,
+      true,
+    );
+    expect(Array.isArray(result)).toBe(true);
+  });
+
+  it("does not include hardSchema when hardSchema is false", () => {
+    const mockRandom: IRandom = {
+      next: jest.fn(),
+      rand: jest.fn(() => 0),
+      bool: jest.fn(() => false),
+      randOrder: jest.fn(<T extends unknown[]>(arr: T) => arr),
+    };
+    const desc = new Description(mockRandom);
+    const result = desc.getInstructionsMessage(
+      false,
+      instructionSet,
+      false,
+      false,
+    );
+    const joined = result.join(" ");
+    expect(joined).toContain("The output characters must only");
+  });
+});
+
+describe("Description - getInitialDescription with excludeMappingInfo default", () => {
+  it("uses default false for excludeMappingInfo", () => {
+    const mockRandom: IRandom = {
+      next: jest.fn(() => 0.5),
+      rand: jest.fn(() => 0),
+      bool: jest.fn(() => false),
+      randOrder: jest.fn(<T extends unknown[]>(arr: T) => arr),
+    };
+    const desc = new Description(mockRandom);
+    const mockExpression = {
+      equalSymbol: "=",
+      expressionDefinition: [
+        ExpressionPart.OLD_OPARAND,
+        ExpressionPart.OPERATOR,
+        ExpressionPart.NEW_OPARAND,
+      ] as [ExpressionPart, ExpressionPart, ExpressionPart],
+      expressionType: "infix",
+    };
+    const mockSymbolExpression = createSymbolExpression({
+      mapper: (w) => w,
+      options: { type: "none" },
+    });
+    const res = desc.getInitialDescription(
+      mockExpression.equalSymbol,
+      mockExpression.expressionDefinition,
+      mockSymbolExpression,
+      undefined as any,
+      instructionSet,
+      false,
+      0,
+    );
+    expect(res).toBeTruthy();
+  });
+});

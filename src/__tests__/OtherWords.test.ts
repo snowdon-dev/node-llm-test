@@ -77,3 +77,34 @@ describe("OtherWordsService", () => {
     expect(arr.length).toBe(extraWords.size * 2);
   });
 });
+
+describe("OtherWordsService - edge case branches", () => {
+  it("handles chaosWords=false with non-empty input (covers else branch)", () => {
+    const service = new OtherWordsService({
+      chaosWords: false,
+      extraWords: false,
+    });
+    const result = service.build([["hello"]], undefined, []);
+    expect(result.has("hello")).toBe(true);
+  });
+
+  it("handles chaosWords=false with non-empty input and words (covers else branches)", () => {
+    const service = new OtherWordsService({
+      chaosWords: false,
+      extraWords: false,
+    });
+    const result = service.build([["hello"]], [], ["world"]);
+    expect(result.has("hello")).toBe(true);
+  });
+
+  it("handles chaosWords=true with words array", () => {
+    const service = new OtherWordsService({
+      chaosWords: true,
+      extraWords: false,
+    });
+    const result = service.build([["hello"]], ["world"], ["foo"]);
+    expect(result.has("hello")).toBe(true);
+    expect(result.has("Hello")).toBe(true);
+    expect(result.has("Foo")).toBe(true);
+  });
+});

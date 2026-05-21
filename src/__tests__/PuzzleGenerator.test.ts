@@ -9,6 +9,7 @@ import { pangramsDefault } from "../domain/characters";
 import {
   chooseRemoveIndex,
   PuzzleGenerator,
+  createGeneratorWithPlan,
 } from "../domain/services/PuzzleGenerator";
 import { PuzzleContextFactory } from "../domain/PuzzleContextFactory";
 import { OtherWordsService } from "../domain/services/OtherWordsService";
@@ -181,5 +182,53 @@ describe("puzzle generator", () => {
 
       testResultStructure(generator.prepare());
     });
+  });
+});
+
+describe("PuzzleGenerator - postfix expression", () => {
+  function createISymbol(str: string): ISymbols {
+    return { str, els: [str] };
+  }
+
+  it("creates postfix expression type", () => {
+    const random = RandomSource.SimpleSource(0);
+    const mockMapFactory = {
+      create: () => ({
+        tokenEntries: [["a", createISymbol("b")]],
+        wordsSeqs: [createISymbol("a"), createISymbol("b")],
+        tokenMap: { a: createISymbol("b") },
+        realMap: { b: createISymbol("a") },
+        getToken: (s: string) => createISymbol(s === "a" ? "b" : "a"),
+        getReal: (s: string) => createISymbol(s === "b" ? "a" : "b"),
+      }),
+    };
+    const mockCtxFactory = {
+      create: () => ({
+        chosen: ["a", "b"] as readonly string[],
+        active: [] as readonly string[],
+        otherWords: [] as readonly string[],
+        totalWordsBuckets: [["a", "b"]],
+        totalWords: ["a", "b"],
+        minCount: 2,
+      }),
+    };
+    const config = {
+      level: enumFlagsToBooleans(Feature, 0),
+      maxCycleDepth: 1,
+      pangrams: [] as readonly string[],
+      seed: null,
+      intensity: 1,
+    };
+    const { generator } = createGeneratorWithPlan(
+      random,
+      mockMapFactory as any,
+      mockCtxFactory as any,
+      config,
+    );
+    const result = generator.prepare();
+    expect(["prefix", "infix", "postfix"]).toContain(
+      result.expression.expressionType,
+    );
+    expect(result.correctAnswer).toBeDefined();
   });
 });

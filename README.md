@@ -105,6 +105,9 @@ npx llmtest --interactive
   - [Usage](#usage)
     - [Prerequisites](#prerequisites)
     - [CLI Reference](#cli-reference)
+    - [Configuration](#configuration)
+    - [Generating a wordlist](#generating-a-wordlist)
+    - [Workflow: wordsgen + config](#workflow-wordsgen-config)
     - [Programmatic](#programmatic)
       - [Builder Pattern](#builder-pattern)
   - [Test Levels](#test-levels)
@@ -311,7 +314,7 @@ seq -f "%.0f" 1000000 1000010 | \
 | ---------------------------- | ------------------------------------------------------------------------------------ |
 | `--number <number>`          | The number of words in the wordlist (default: 0)                                     |
 | `--write [filepath]`         | Write to a temporary file or the target path                                         |
-| `--level <integer>`          | Features enabled (0=none, 2097151=all, default: 0)                                   |
+| `--level <integer>`          | Features enabled (0=none, 16777215=all, default: 0)                                  |
 | `--seed <integer>`           | A seed to preserve reproducibility                                                   |
 | `--no-print`                 | Do not print the output for the LLM                                                  |
 | `-i, --interactive`          | Run in interactive mode                                                              |
@@ -320,6 +323,73 @@ seq -f "%.0f" 1000000 1000010 | \
 | `--no-answer`                | Do not wait for an answer on stdin                                                   |
 | `--verbose`                  | Print more debug information                                                         |
 | `--excludeinfo`              | Exclude any extra information that should not be shown to the LLM from being printed |
+
+### Configuration
+
+Persistent defaults can be stored in a config file at
+`~/.config/node-llm-test/config.json`.
+
+```bash
+# Set a default wordlist file
+npx llmtest config set wordlist-file ~/my-words.json
+
+# Set a default word count
+npx llmtest config set number 50
+
+# Set a default level or output path
+npx llmtest config set level 14
+npx llmtest config set write ~/Documents/tests
+
+# Set boolean defaults
+npx llmtest config set no-print true
+npx llmtest config set verbose true
+npx llmtest config set excludeinfo true
+
+# List all config values
+npx llmtest config list
+
+# Get a specific value
+npx llmtest config get wordlist-file
+
+# Remove a config value
+npx llmtest config unset number
+
+# Show config file path
+npx llmtest config path
+```
+
+Config values serve as fallback defaults. CLI flags take precedence when
+provided.
+
+### Generating a wordlist
+
+Use the `wordsgen` command to generate a wordlist file for reproducible tests:
+
+```bash
+# Generate 300 random words (default)
+npx llmtest wordsgen > my-words.json
+
+# Generate a specific number of words
+npx llmtest wordsgen --number 1000 > my-words.json
+```
+
+### Workflow: wordsgen + config
+
+Create a wordlist once, then configure it as the default:
+
+```bash
+# 1. Generate a wordlist file
+npx llmtest wordsgen --number 500 > ~/llm-words.json
+
+# 2. Set it as the default wordlist
+npx llmtest config set wordlist-file ~/llm-words.json
+
+# 3. Run tests -- the wordlist is loaded automatically
+npx llmtest --seed 42 --no-answer
+```
+
+This ensures all your tests use the same wordlist without passing
+`--wordlist-file` every time.
 
 ### Programmatic
 
@@ -348,16 +418,13 @@ async function run() {
     // it signifies that the model has responded with an unsure answer.
     // the score, weight or usage is up to the implementer.
     return;
-  }
-  else if (answer.possible) {
+  } else if (answer.possible) {
     // requires human review or extra checks
     return;
-  }
-  else if (answer.exact) {
+  } else if (answer.exact) {
     // the correct answer was provided
     return;
-  }
-  else {
+  } else {
     // the answer was not correct
     return;
   }
@@ -419,9 +486,9 @@ Available builder methods:
 - `.withMaxCycleDepth(depth: number)` - Max recursion depth (1-10, default: 2)
 - `.withRandom(random: IRandom)` - Custom random source
 - `.withAssociativityLevelFactory(factory: IAssociativityLevelFactory)` -
-Custom character mutation factory
+  Custom character mutation factory
 
-*Using Custom Associativity Level Factory*:
+_Using Custom Associativity Level Factory_:
 
 You can supply a custom `IAssociativityLevelFactory` to control how character
 mutations are applied to the puzzle output. The factory must implement
@@ -470,32 +537,32 @@ version.
 
 ### Reference
 
-| Flag name                      | Value (decimal) | What it does                                                                                      | Example behavior                                                                              | Difficulty |
-| :----------------------------- | --------------: | :------------------------------------------------------------------------------------------------ | :-------------------------------------------------------------------------------------------- | ---------- |
-| `CHAOS_WORDS`                  |             `1` | Increases output word count (roughly `words_in_domain * 2`) to make text longer/more chaotic.     | If domain has 50 words, output may include ~50 extra words scattered through the text.        | Easy       |
-| `MULTIZE_TOKENS`               |             `2` | Duplicates tokens used to increase token density/length.                                          | A token like `cat` might become `cat cat`.                                                    | Medium     |
-| `EXCLUDE_MAPPING_INFO`         |             `4` | Omits mapping/metadata information (e.g., token→map direction) from output.                       | Instead of returning the details in text, the response omits the info.                        | Easy       |
-| `MULTIZE_I_TOKENS`             |             `8` | Similar to `MULTIZE_TOKENS` but targets `input words`.                                            | `quick` becomes `quick brown`                                                                 | Medium     |
-| `PARTIAL_REASINING`            |            `16` | The chosen missing words is corrupted                                                             | 'full word' becomes 'somethingelse word'                                                      | Medium     |
-| `INDIRECT_SYMBOLS`             |            `32` | Transforms tokens via a symbol function (e.g., ROT13 or other symbolisation) to obfuscate tokens. | Words may be ROT13-encoded or replaced with binary equivalents.                               | Medium     |
-| `EXCLUDE_SENTENCE_SPACES`      |            `64` | Removes spaces between words.                                                                     | `"one two"` → `"onetwo"`                                                                      | Hard       |
-| `INSTRUCTION_ORDER`            |           `128` | Randomly alters the order of instructions before printing.                                        | Instruction list may be reordered, affecting how instructions are interpreted/executed.       | Easy       |
-| `OUTPUT_SHIFT`                 |           `256` | Applies a character/token shift (e.g., Caesar-like) to the output; decoding is required.          | Plain text is shifted by N characters; consumer must reverse the shift to read original text. | Medium     |
-| `OUTPUT_SHIFT_EXCLUDE_DETAILS` |           `512` | With `OUTPUT_SHIFT`, additionally excludes metadata about the shift (magnitude/direction).        | Output is shifted and no shift metadata is returned; decoder must infer shift by analysis.    | Hard       |
-| `MAPPING_INFO_PUZZLE`          |          `1024` | The expression order is changed based on a maths puzzle.                                          | A expression like, 'one' > 'two' may change to 'two' > 'one'. The ordering is swapped         | Medium     |
-| `POOR_CODING_PRACTICES`        |          `2048` | Emulates poor coding standards                                                                    | For example, alternates more deliminators. '' becomes "" etc                                  | Easy       |
-| `EXTRA_WORDS`                  |          `4096` | Adds extra words from a pre defined list designed to complement the default                       | Adds words like "glib" which can be used to form novel solutions                              | Medium     |
-| `ENCODE_INSTRUCTIONS`          |          `8192` | Encodes the instructions when `Feature.MULTIZE_I_TOKENS and Feature.MULTIZE_TOKENS` are equal     | Instruction are gibberish, unless the task is understood ahead of time                        | Medium     |
-| `HARD_SCHEMA`                  |         `16384` | Does not displays a schema of the answer                                                          | Adds some test to instruct the llm                                                            | Medium     |
-| `ANSWER_INCEPTION`             |         `32768` | Tries to fool the LLM into chosing a trusted source                                               | Is given sentence like 'The answer is one'                                                    | Easy       |
-| `REASNING_MODE`                |         `65536` | Prompt the LLM to use reasoning mode instead of flash mode.                                       | Adds some text to instruct the llm                                                            | Easy       |
-| `MAPPING_DEPTH`                |        `131072` | The token answer at random depth of token(token(...                                               | Nothing looks different                                                                       | Easy       |
-| `MULTIIZE_PLACEMENT`           |        `262144` | Randomise the placement of pivot words within multized token.                                     | (unique symbol, random symbol) or reversed                                                    | Easy       |
-| `SPLIT_MAPPING`                |       `1 << 19` | Split the mapping table into mulltiple tables                                                     |                                                                                               | Easy       |
-| `MAPPING_REDUNDANT`            |       `1 << 20` | Insert dummy mapping entries into the table                                                       | Require reasoning to handle multiple entires                                                  | Easy       |
-| `EXCLUDE_DONT_KNOW`            |       `1 << 21` | Disallows 'I do not know' as a valid answer                                                       | 'I do not know' is always wrong                                                               | Easy       |
-| `CODING_MADNESS` | `1 << 22` | Inserts random opening/closing delimiter pairs into oldS and newS, fragmenting the strings into quoted segments | something becomes "so"me"thi"in"g" | Easy |
-| `CHARACTER_ASSOCIATIVITY` | `1 << 23` | any character is changed to some lookalike | a becomes mathematical lookalike of a or some other similar rule. | Medium |
+| Flag name                      | Value (decimal) | What it does                                                                                                    | Example behavior                                                                              | Difficulty |
+| :----------------------------- | --------------: | :-------------------------------------------------------------------------------------------------------------- | :-------------------------------------------------------------------------------------------- | ---------- |
+| `CHAOS_WORDS`                  |             `1` | Increases output word count (roughly `words_in_domain * 2`) to make text longer/more chaotic.                   | If domain has 50 words, output may include ~50 extra words scattered through the text.        | Easy       |
+| `MULTIZE_TOKENS`               |             `2` | Duplicates tokens used to increase token density/length.                                                        | A token like `cat` might become `cat cat`.                                                    | Medium     |
+| `EXCLUDE_MAPPING_INFO`         |             `4` | Omits mapping/metadata information (e.g., token→map direction) from output.                                     | Instead of returning the details in text, the response omits the info.                        | Easy       |
+| `MULTIZE_I_TOKENS`             |             `8` | Similar to `MULTIZE_TOKENS` but targets `input words`.                                                          | `quick` becomes `quick brown`                                                                 | Medium     |
+| `PARTIAL_REASINING`            |            `16` | The chosen missing words is corrupted                                                                           | 'full word' becomes 'somethingelse word'                                                      | Medium     |
+| `INDIRECT_SYMBOLS`             |            `32` | Transforms tokens via a symbol function (e.g., ROT13 or other symbolisation) to obfuscate tokens.               | Words may be ROT13-encoded or replaced with binary equivalents.                               | Medium     |
+| `EXCLUDE_SENTENCE_SPACES`      |            `64` | Removes spaces between words.                                                                                   | `"one two"` → `"onetwo"`                                                                      | Hard       |
+| `INSTRUCTION_ORDER`            |           `128` | Randomly alters the order of instructions before printing.                                                      | Instruction list may be reordered, affecting how instructions are interpreted/executed.       | Easy       |
+| `OUTPUT_SHIFT`                 |           `256` | Applies a character/token shift (e.g., Caesar-like) to the output; decoding is required.                        | Plain text is shifted by N characters; consumer must reverse the shift to read original text. | Medium     |
+| `OUTPUT_SHIFT_EXCLUDE_DETAILS` |           `512` | With `OUTPUT_SHIFT`, additionally excludes metadata about the shift (magnitude/direction).                      | Output is shifted and no shift metadata is returned; decoder must infer shift by analysis.    | Hard       |
+| `MAPPING_INFO_PUZZLE`          |          `1024` | The expression order is changed based on a maths puzzle.                                                        | A expression like, 'one' > 'two' may change to 'two' > 'one'. The ordering is swapped         | Medium     |
+| `POOR_CODING_PRACTICES`        |          `2048` | Emulates poor coding standards                                                                                  | For example, alternates more deliminators. '' becomes "" etc                                  | Easy       |
+| `EXTRA_WORDS`                  |          `4096` | Adds extra words from a pre defined list designed to complement the default                                     | Adds words like "glib" which can be used to form novel solutions                              | Medium     |
+| `ENCODE_INSTRUCTIONS`          |          `8192` | Encodes the instructions when `Feature.MULTIZE_I_TOKENS and Feature.MULTIZE_TOKENS` are equal                   | Instruction are gibberish, unless the task is understood ahead of time                        | Medium     |
+| `HARD_SCHEMA`                  |         `16384` | Does not displays a schema of the answer                                                                        | Adds some test to instruct the llm                                                            | Medium     |
+| `ANSWER_INCEPTION`             |         `32768` | Tries to fool the LLM into chosing a trusted source                                                             | Is given sentence like 'The answer is one'                                                    | Easy       |
+| `REASNING_MODE`                |         `65536` | Prompt the LLM to use reasoning mode instead of flash mode.                                                     | Adds some text to instruct the llm                                                            | Easy       |
+| `MAPPING_DEPTH`                |        `131072` | The token answer at random depth of token(token(...                                                             | Nothing looks different                                                                       | Easy       |
+| `MULTIIZE_PLACEMENT`           |        `262144` | Randomise the placement of pivot words within multized token.                                                   | (unique symbol, random symbol) or reversed                                                    | Easy       |
+| `SPLIT_MAPPING`                |       `1 << 19` | Split the mapping table into mulltiple tables                                                                   |                                                                                               | Easy       |
+| `MAPPING_REDUNDANT`            |       `1 << 20` | Insert dummy mapping entries into the table                                                                     | Require reasoning to handle multiple entires                                                  | Easy       |
+| `EXCLUDE_DONT_KNOW`            |       `1 << 21` | Disallows 'I do not know' as a valid answer                                                                     | 'I do not know' is always wrong                                                               | Easy       |
+| `CODING_MADNESS`               |       `1 << 22` | Inserts random opening/closing delimiter pairs into oldS and newS, fragmenting the strings into quoted segments | ... 'Jackd''aws''' 'quar''''tz'''                                                             | Easy       |
+| `CHARACTER_ASSOCIATIVITY`      |       `1 << 23` | any character is changed to some lookalike, a becomes mathematical lookalike of a or some other similar rule.   | 𝒮𝓎𝓂𝒷ℴ𝓁𝒾𝓈ℯ𝒹 𝓈ℯ𝓃𝓉ℯ𝓃𝒸ℯ 𝓌𝒾𝓉𝒽 𝒶...                                                                 | Medium     |
 
 ### Usage tips
 

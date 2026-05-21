@@ -81,10 +81,7 @@ export interface IPuzzleResult extends IPrepareResult {
 }
 
 export interface ILLMTest {
-  result(
-    inputWords: readonly string[],
-    pangrams: readonly string[],
-  ): IPuzzleResult;
+  result(): IPuzzleResult;
   print(result: IPuzzleResult, output: (outs: string) => unknown): void;
   answer(
     result: IPuzzleResult,

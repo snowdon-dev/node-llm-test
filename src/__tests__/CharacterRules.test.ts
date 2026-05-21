@@ -478,3 +478,105 @@ describe("Integration: rule composition via AssociativityLevel", () => {
     expect(result.length).toBeGreaterThan(2);
   });
 });
+
+describe("AssociativityLevelFactory - ROTN start rules", () => {
+  let random: IRandom;
+
+  beforeEach(() => {
+    random = {
+      next: jest.fn(() => 0.5),
+      rand: jest.fn((n: number) => Math.floor(0.5 * n)),
+      bool: jest.fn(() => true),
+      randOrder: jest.fn(<T extends unknown[]>(arr: T) => arr),
+    };
+  });
+
+  it("sets rotNShift when ROTN start rule is provided", () => {
+    const factory = new AssociativityLevelFactory(
+      { intensity: 1 },
+      ["ROTN"],
+      random,
+    );
+    const shift = factory.getRotNShift();
+    expect(shift).not.toBeNull();
+    expect(typeof shift).toBe("number");
+  });
+
+  it("getRotNShift returns null when no ROTN start rule", () => {
+    const factory = new AssociativityLevelFactory({ intensity: 1 }, [], random);
+    expect(factory.getRotNShift()).toBeNull();
+  });
+
+  it("create with ROTN start rule includes RotN mutation", () => {
+    const factory = new AssociativityLevelFactory(
+      { intensity: 1 },
+      ["ROTN"],
+      random,
+    );
+    const level = factory.create("NONE", random);
+    const result = level.mutate("a");
+    expect(result).not.toBe("a");
+  });
+});
+
+describe("RotN - getShift", () => {
+  it("returns the shift value", () => {
+    const rule = new RotN(13);
+    expect(rule.getShift()).toBe(13);
+  });
+
+  it("returns 0 for no shift", () => {
+    const rule = new RotN(0);
+    expect(rule.getShift()).toBe(0);
+  });
+});
+
+describe("SmallCapsRule - fallback", () => {
+  it("returns original character for 's' (no small caps variant)", () => {
+    const rule = new SmallCapsRule();
+    expect(rule.apply("s")).toBe("s");
+  });
+
+  it("returns original character for 'x' (no small caps variant)", () => {
+    const rule = new SmallCapsRule();
+    expect(rule.apply("x")).toBe("x");
+  });
+});
+
+describe("AssociativityLevelFactory - additional branches", () => {
+  let random: IRandom;
+
+  beforeEach(() => {
+    random = {
+      next: jest.fn(() => 0.5),
+      rand: jest.fn((n: number) => Math.floor(0.5 * n)),
+      bool: jest.fn(() => true),
+      randOrder: jest.fn(<T extends unknown[]>(arr: T) => arr),
+    };
+  });
+
+  it("handles empty start rule types", () => {
+    const factory = new AssociativityLevelFactory({ intensity: 1 }, [], random);
+    expect(factory.getRotNShift()).toBeNull();
+  });
+
+  it("creates level with non-ROTN start rule types", () => {
+    const factory = new AssociativityLevelFactory(
+      { intensity: 1 },
+      ["ROTN"],
+      random,
+    );
+    const level = factory.create("NONE", random);
+    const result = level.mutate("abc");
+    expect(result).not.toBe("abc");
+  });
+});
+
+describe("SmallCapsRule - fallback branch", () => {
+  it("returns original for non-letter characters", () => {
+    const rule = new SmallCapsRule();
+    expect(rule.apply("1")).toBe("1");
+    expect(rule.apply("!")).toBe("!");
+    expect(rule.apply(" ")).toBe(" ");
+  });
+});

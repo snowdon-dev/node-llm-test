@@ -1,11 +1,12 @@
 import { ExpressionPart, ISymbols } from "../domain/interface";
 import { IPrepareResult } from "../domain/interface";
-import { levelMax } from "../domain/levels";
+import { levelMax, Feature, enumFlagsToBooleans } from "../domain/levels";
 import { instructionSet, pangramsDefault } from "../domain/characters";
 import { PuzzleResult } from "../domain/models/PuzzleResult";
 import { RandomSource } from "../infra/random";
 import { Puzzle, PuzzleBuilder } from "../infra/api";
 import { createSymbolExpression } from "../domain/services/PuzzlePlanBuilder";
+import { IAssociativityLevelFactory } from "../domain/characterRules/interfaces";
 
 function createISymbol(words: string): ISymbols {
   const [first, second] = words.split(" ");
@@ -271,5 +272,273 @@ describe("PuzzleBuilder", () => {
     const puzzle = new PuzzleBuilder().withRandom(customRandom).build();
     const result = puzzle.result();
     expect(result.correctAnswer).toBeDefined();
+  });
+});
+
+describe("PuzzleBuilder - edge cases", () => {
+  it("withLevel accepts LevelsType object", () => {
+    const levelObj = enumFlagsToBooleans(Feature, Feature.CHAOS_WORDS);
+    const puzzle = new PuzzleBuilder().withLevel(levelObj).build();
+    expect(puzzle.result().correctAnswer).toBeDefined();
+  });
+
+  it("withSeed rejects non-integer seed", () => {
+    expect(() => new PuzzleBuilder().withSeed(1.5)).toThrow(TypeError);
+  });
+
+  it("withSeed rejects Infinity", () => {
+    expect(() => new PuzzleBuilder().withSeed(Infinity)).toThrow(TypeError);
+  });
+
+  it("withMaxCycleDepth rejects out-of-range", () => {
+    expect(() => new PuzzleBuilder().withMaxCycleDepth(0)).toThrow(TypeError);
+    expect(() => new PuzzleBuilder().withMaxCycleDepth(11)).toThrow(TypeError);
+  });
+
+  it("withPangrams rejects empty list", () => {
+    expect(() => new PuzzleBuilder().withPangrams([])).toThrow(TypeError);
+  });
+
+  it("withAssociativityLevelFactory uses custom factory", () => {
+    const mockFactory: IAssociativityLevelFactory = {
+      create: jest
+        .fn()
+        .mockReturnValue({ id: "NONE", mutate: (s: string) => s }),
+      getActiveTypes: jest.fn().mockReturnValue(["GLYPH_CHAOS"]),
+      getRotNShift: jest.fn().mockReturnValue(null),
+    };
+    const puzzle = new PuzzleBuilder()
+      .withRandom(RandomSource.SimpleSource(0))
+      .withAssociativityLevelFactory(mockFactory)
+      .build();
+    const result = puzzle.result();
+    const output = jest.fn();
+    puzzle.print(result, output);
+    expect(mockFactory.getRotNShift).toHaveBeenCalled();
+    expect(mockFactory.getActiveTypes).toHaveBeenCalled();
+  });
+
+  it("withRandom uses custom random", () => {
+    const customRandom = RandomSource.New(RandomSource.TYPES.small, 999).source;
+    const puzzle = new PuzzleBuilder()
+      .withRandom(customRandom)
+      .withSeed(null)
+      .build();
+    const seed = puzzle.getSeed();
+    expect(seed).toBeUndefined();
+    const result = puzzle.result();
+    expect(result.correctAnswer).toBeDefined();
+  });
+});
+
+describe("Puzzle - instance methods", () => {
+  let puzzle: Puzzle;
+
+  beforeEach(() => {
+    puzzle = new PuzzleBuilder().withSeed(42).withLevel(0).build();
+  });
+
+  it("run calls output function", () => {
+    const output = jest.fn();
+    const result = puzzle.run(output);
+    expect(result.correctAnswer).toBeDefined();
+    expect(output).toHaveBeenCalled();
+  });
+
+  it("printAsString returns string", () => {
+    const str = puzzle.printAsString();
+    expect(typeof str).toBe("string");
+    expect(str.length).toBeGreaterThan(0);
+  });
+
+  it("answer validates input", () => {
+    const result = puzzle.result();
+    const res = puzzle.answer(result, result.correctAnswer);
+    expect(res).toBeDefined();
+  });
+
+  it("printWork returns work table", () => {
+    const work = puzzle.printWork();
+    expect(typeof work).toBe("string");
+    expect(work.length).toBeGreaterThan(0);
+  });
+
+  it("getSeed returns container seed", () => {
+    const seed = puzzle.getSeed();
+    expect(seed).toBe(42);
+  });
+
+  it("getSeed without container returns undefined", () => {
+    const customRandom = RandomSource.New(RandomSource.TYPES.none).source;
+    const p = new PuzzleBuilder().withRandom(customRandom).build();
+    expect(p.getSeed()).toBeUndefined();
+  });
+});
+
+describe("PuzzleBuilder - ascii table", () => {
+  it("handles answer with correct seed", () => {
+    const puzzle = new PuzzleBuilder().withSeed(1).withLevel(0).build();
+    const result = puzzle.result();
+    const output = jest.fn();
+    puzzle.print(result, output);
+    expect(output).toHaveBeenCalled();
+  });
+
+  it("printAsString with result parameter", () => {
+    const puzzle = new PuzzleBuilder().withSeed(1).build();
+    const result = puzzle.result();
+    const str = puzzle.printAsString(result);
+    expect(str.length).toBeGreaterThan(0);
+  });
+
+  it("answer with result parameter", () => {
+    const puzzle = new PuzzleBuilder().withSeed(1).build();
+    const result = puzzle.result();
+    const ans = puzzle.answer(result, "nonexistent");
+    expect(ans).toEqual({
+      exact: false,
+      possible: false,
+      correctFormat: true,
+    });
+  });
+});
+
+describe("MessageTransformer integration - level features", () => {
+  function testWithLevels(label: string, levelFlags: number, seed: number = 1) {
+    it(label, () => {
+      const puzzle = new PuzzleBuilder()
+        .withSeed(seed)
+        .withLevel(levelFlags)
+        .build();
+      const output = jest.fn();
+      const result = puzzle.result();
+      puzzle.print(result, output);
+      expect(output).toHaveBeenCalled();
+    });
+  }
+
+  testWithLevels(
+    "OUTPUT_SHIFT without exclude details",
+    Feature.OUTPUT_SHIFT,
+    1,
+  );
+  testWithLevels("REASNING_MODE", Feature.REASNING_MODE, 1);
+  testWithLevels("ANSWER_INCEPTION", Feature.ANSWER_INCEPTION, 1);
+  testWithLevels(
+    "MAPPING_SPLIT without INSTRUCTION_ORDER",
+    Feature.MAPPING_SPLIT,
+    1,
+  );
+  testWithLevels("MAPPING_REDUNDANT", Feature.MAPPING_REDUNDANT, 1);
+  testWithLevels("CHARACTER_ASSOCIATIVITY", Feature.CHARACTER_ASSOCIATIVITY, 1);
+  testWithLevels("MAPPING_INFO_PUZZLE", Feature.MAPPING_INFO_PUZZLE, 1);
+  testWithLevels(
+    "OUTPUT_SHIFT with EXCLUDE_DONT_KNOW",
+    Feature.OUTPUT_SHIFT | Feature.EXCLUDE_DONT_KNOW,
+    1,
+  );
+  testWithLevels(
+    "MAPPING_DEPTH and MULTIZE_PLACEMENT",
+    Feature.MAPPING_DEPTH | Feature.MULTIZE_PLACEMENT | Feature.MULTIZE_TOKENS,
+    1,
+  );
+  testWithLevels(
+    "ENCODE_INSTRUCTIONS with MULTIZE_I_TOKENS",
+    Feature.ENCODE_INSTRUCTIONS |
+      Feature.MULTIZE_I_TOKENS |
+      Feature.MULTIZE_TOKENS,
+    2,
+  );
+  testWithLevels(
+    "CODING_MADNESS with POOR_CODING_STANDARDS",
+    Feature.CODING_MADNESS | Feature.POOR_CODING_STANDARDS,
+    1,
+  );
+  testWithLevels(
+    "PARTIAL_REASINING and MAPPING_SPLIT",
+    Feature.PARTIAL_REASINING | Feature.MAPPING_SPLIT,
+    3,
+  );
+  testWithLevels("EXCLUDE_MAPPING_INFO", Feature.EXCLUDE_MAPPING_INFO, 1);
+  testWithLevels(
+    "HARD_SCHEMA not set + MAPPING_SPLIT + INSTRUCTION_ORDER",
+    Feature.MAPPING_SPLIT | Feature.INSTRUCTION_ORDER,
+    1,
+  );
+  testWithLevels(
+    "INDIRECT_SYMBOLS + INSTRUCTION_ORDER",
+    Feature.INDIRECT_SYMBOLS | Feature.INSTRUCTION_ORDER,
+    1,
+  );
+  testWithLevels(
+    "EXTRA_WORDS with CHAOS_WORDS",
+    Feature.EXTRA_WORDS | Feature.CHAOS_WORDS,
+    1,
+  );
+  testWithLevels(
+    "OUTPUT_SHIFT with EXCLUDE_SENTENCE_SPACES",
+    Feature.OUTPUT_SHIFT | Feature.EXCLUDE_SENTENCE_SPACES,
+    1,
+  );
+});
+
+describe("Puzzle.New", () => {
+  it("creates puzzle with all parameters", () => {
+    const puzzle = Puzzle.New(12345, 1, ["test"], ["a b c"]);
+    expect(puzzle.result().correctAnswer).toBeDefined();
+  });
+
+  it("creates puzzle with null seed", () => {
+    const puzzle = Puzzle.New(null, 0, [], ["a b c"]);
+    expect(puzzle.result().correctAnswer).toBeDefined();
+  });
+
+  it("exposes VERSION", () => {
+    expect(Puzzle.VERSION).toBe("dev");
+  });
+});
+
+describe("PuzzleBuilder - default parameter branches", () => {
+  it("Puzzle.print uses default result", () => {
+    const puzzle = new PuzzleBuilder().withSeed(1).build();
+    const output = jest.fn();
+    puzzle.print(undefined as any, output);
+    expect(output).toHaveBeenCalled();
+  });
+
+  it("Puzzle.answer uses default result", () => {
+    const puzzle = new PuzzleBuilder().withSeed(1).build();
+    const res = puzzle.answer(undefined as any, "nonexistent");
+    expect(res).toBeDefined();
+  });
+});
+
+describe("MessageTransformer - ANSWER_INCEPTION + ENCODE_INSTRUCTIONS", () => {
+  it("covers ENCODE_INSTRUCTIONS inside createAnswerInceptionPart", () => {
+    const puzzle = new PuzzleBuilder()
+      .withSeed(1)
+      .withLevel(
+        Feature.ANSWER_INCEPTION |
+          Feature.ENCODE_INSTRUCTIONS |
+          Feature.MULTIZE_I_TOKENS |
+          Feature.MULTIZE_TOKENS,
+      )
+      .build();
+    const output = jest.fn();
+    const result = puzzle.result();
+    puzzle.print(result, output);
+    expect(output).toHaveBeenCalled();
+  });
+});
+
+describe("Puzzle.New - default parameters", () => {
+  it("works with no arguments", () => {
+    const puzzle = Puzzle.New();
+    expect(puzzle.result().correctAnswer).toBeDefined();
+  });
+
+  it("works with only seed", () => {
+    const puzzle = Puzzle.New(42);
+    expect(puzzle.getSeed()).toBe(42);
   });
 });

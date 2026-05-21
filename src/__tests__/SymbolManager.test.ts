@@ -171,6 +171,50 @@ describe("SymbolManager", () => {
       );
     }
   }
+
+  describe("SymbolScanner - readFromTwo via SymbolManager", () => {
+    it("handles multi-token symbols in scanning", () => {
+      const ctx: PuzzleContext = {
+        chosen: ["cat", "dog"] as readonly string[],
+        active: [] as readonly string[],
+        otherWords: ["bat"] as readonly string[],
+        totalWordsBuckets: [["bat"], ["cat", "dog"]],
+        minCount: 2,
+        totalWords: ["bat", "cat", "dog"],
+      };
+      const random = RandomSource.SimpleSource(0);
+      const source = new ContextSource(ctx);
+      const manager = SymbolManager.New(random, source, {
+        multiInput: true,
+        multiTokens: true,
+      });
+      const result = manager.run(0);
+      expect(result.tokens.length).toBeGreaterThan(0);
+      expect(result.totalSymbols.length).toBeGreaterThan(0);
+    });
+  });
+
+  describe("SymbolScanner - active bucket skip", () => {
+    it("skips already-used symbols in active bucket", () => {
+      const ctx: PuzzleContext = {
+        chosen: ["one"] as readonly string[],
+        active: ["one", "two"] as readonly string[],
+        otherWords: ["other"] as readonly string[],
+        totalWordsBuckets: [["other"], ["one", "two"], ["one"]],
+        minCount: 1,
+        totalWords: ["other", "one", "two"],
+      };
+      const random = RandomSource.SimpleSource(0);
+      const source = new ContextSource(ctx);
+      const manager = SymbolManager.New(random, source, {
+        multiInput: false,
+        multiTokens: false,
+      });
+      const result = manager.run(0);
+      expect(result.tokens.length).toBeGreaterThan(0);
+      expect(result.totalSymbols.length).toBeGreaterThan(0);
+    });
+  });
 });
 
 // TODO: test placement index

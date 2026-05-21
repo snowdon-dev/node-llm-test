@@ -15,6 +15,14 @@ import { finished } from "stream/promises";
 import { module_version } from "../config.js";
 import { IPuzzleResult, Puzzle, levelMax } from "..";
 import { getRandomSelection, getRandomWords } from "..";
+import {
+  readConfig,
+  setConfigValue,
+  unsetConfigValue,
+  normalizeKey,
+  VALID_KEYS,
+  getConfigPath,
+} from "./config.js";
 
 const debug = process.env.APP_DEBUG ? true : false;
 
@@ -40,9 +48,9 @@ program
   .description(
     "Generate tests to evaluate the intelligence modes of large language models.",
   )
-  .option("--number <number>", "The number of words in the wordlist", "0")
+  .option("--number <number>", "The number of words in the wordlist")
   .option("--write [filepath]", "Write to a temporary file or the target path")
-  .option("--level <integer>", `Features enabled 0=none ${levelMax}=all`, "0")
+  .option("--level <integer>", `Features enabled 0=none ${levelMax}=all`)
   .option("--seed <integer>", "A seed to preserve reproducibility")
   .option("--no-print", "Do not print the output for the LLM")
   .option("--no-answer", "Do not wait for input on stdin")
@@ -52,7 +60,7 @@ program
   )
   .option(
     "--excludeinfo",
-    "Exlude any extra information that should not be shown to the LLM from being printed",
+    "Exclude any extra information that should not be shown to the LLM from being printed",
   )
   .option("-i, --interactive", "Run in interactive mode")
   .option("--wordlist-file <filepath>", "Load wordlist from a file")
@@ -88,6 +96,77 @@ program
     closeProcess();
   });
 
+const configCmd = program.command("config").description("Manage configuration");
+
+configCmd
+  .command("get")
+  .description("Get a config value")
+  .argument("[key]", "Config key to get (omit to show all)")
+  .action(async (key) => {
+    const config = readConfig();
+    if (key) {
+      const normalized = normalizeKey(key);
+      if (!normalized) {
+        console.error(
+          `Unknown config key "${key}". Valid keys: ${VALID_KEYS.join(", ")}`,
+        );
+        process.exit(1);
+      }
+      if (normalized in config) {
+        console.log((config as any)[normalized]);
+      }
+    } else {
+      console.log(JSON.stringify(config, null, 2));
+    }
+    process.exit(0);
+  });
+
+configCmd
+  .command("set")
+  .description("Set a config value")
+  .argument("<key>", "Config key")
+  .argument("<value>", "Config value")
+  .action(async (key, value) => {
+    const config = setConfigValue(key, value);
+    console.log(
+      `Set ${key} to ${JSON.stringify((config as any)[normalizeKey(key)!])}`,
+    );
+    process.exit(0);
+  });
+
+configCmd
+  .command("unset")
+  .description("Remove a config value")
+  .argument("<key>", "Config key to remove")
+  .action(async (key) => {
+    const config = unsetConfigValue(key);
+    const normalized = normalizeKey(key)!;
+    if (normalized in config) {
+      // shouldn't happen since unsetConfigValue already removed it and wrote
+      console.error(`Failed to unset ${key}`);
+      process.exit(1);
+    }
+    console.log(`Unset ${key}`);
+    process.exit(0);
+  });
+
+configCmd
+  .command("list")
+  .description("List all config values")
+  .action(async () => {
+    const config = readConfig();
+    console.log(JSON.stringify(config, null, 2));
+    process.exit(0);
+  });
+
+configCmd
+  .command("path")
+  .description("Print the config file path")
+  .action(async () => {
+    console.log(getConfigPath());
+    process.exit(0);
+  });
+
 program.parse(process.argv);
 
 interface IAnswers {
@@ -100,7 +179,7 @@ interface IAnswers {
   answer?: string;
   noAnswer: boolean;
   verbose: boolean;
-  exludeinfo: boolean;
+  excludeinfo: boolean;
 }
 
 async function run(options: any) {
@@ -115,6 +194,7 @@ async function run(options: any) {
     answer,
     noAnswer,
     verbose,
+    excludeinfo,
   } = await readAnswers(options);
 
   const targetFilePath: string | null = write ? findWritePath(write) : null;
@@ -191,6 +271,19 @@ async function run(options: any) {
   console.log("\n---- do not copy the following into the LLM\n" + msg);
 
   if (verbose) {
+    printEffectiveConfig(options, {
+      number,
+      write,
+      level,
+      seed,
+      print,
+      wordlistFile,
+      answer,
+      noAnswer,
+      verbose,
+      excludeinfo,
+    });
+
     console.log("expression: ", JSON.stringify(result.expression, null, 1));
     console.log(
       "symbol expression: ",
@@ -201,7 +294,7 @@ async function run(options: any) {
     console.log("seed: " + seedToUse);
   }
 
-  if (!options.excludeinfo) {
+  if (!excludeinfo) {
     console.log(puzzle.printWork(result));
   }
 
@@ -307,22 +400,27 @@ async function checkAnswer(
 }
 
 async function readAnswers(options: any): Promise<IAnswers> {
+  const config = readConfig();
+
   let answers: IAnswers = {
-    number: parseInt(options.number, 10),
-    write: options.write,
-    level: parseInt(options.level, 10),
+    number:
+      options.number !== undefined
+        ? parseInt(options.number, 10)
+        : (config.number ?? 0),
+    write: options.write !== undefined ? options.write : config.write,
+    level:
+      options.level !== undefined
+        ? parseInt(options.level, 10)
+        : (config.level ?? 0),
     seed: options.seed ? parseInt(options.seed, 10) : undefined,
     print:
-      options.print &&
-      (typeof options.answer === "string" ? false : options.print),
-    wordlistFile: options.wordlistFile,
+      options.print && typeof options.answer !== "string" && !config.noPrint,
+    wordlistFile: options.wordlistFile ?? config.wordlistFile,
     answer: typeof options.answer === "string" ? options.answer : undefined,
     noAnswer: options.answer === false,
-    verbose: options.verbose,
-    exludeinfo: options.exludeinfo === true,
+    verbose: options.verbose === true || config.verbose === true,
+    excludeinfo: options.excludeinfo === true || config.excludeinfo === true,
   };
-
-  // TODO: validate args when not interactive
 
   if (typeof answers.answer === "string") {
     if (options.interactive) {
@@ -441,6 +539,66 @@ function findWritePath(write: any): string | null {
   } else {
     const tempDir = tmpdir();
     return join(tempDir, fileName);
+  }
+}
+
+function printEffectiveConfig(options: any, answers: IAnswers): void {
+  const config = readConfig();
+
+  const fields: { key: string; effective: any; fromCli: boolean; cfg: any }[] =
+    [
+      {
+        key: "number",
+        effective: answers.number,
+        fromCli: options.number !== undefined,
+        cfg: config.number,
+      },
+      {
+        key: "level",
+        effective: answers.level,
+        fromCli: options.level !== undefined,
+        cfg: config.level,
+      },
+      {
+        key: "wordlist-file",
+        effective: answers.wordlistFile,
+        fromCli: options.wordlistFile !== undefined,
+        cfg: config.wordlistFile,
+      },
+      {
+        key: "write",
+        effective: answers.write,
+        fromCli: options.write !== undefined,
+        cfg: config.write,
+      },
+      {
+        key: "no-print",
+        effective: !answers.print,
+        fromCli: options.print === false,
+        cfg: config.noPrint,
+      },
+      {
+        key: "verbose",
+        effective: answers.verbose,
+        fromCli: options.verbose === true,
+        cfg: config.verbose,
+      },
+      {
+        key: "excludeinfo",
+        effective: answers.excludeinfo,
+        fromCli: options.excludeinfo === true,
+        cfg: config.excludeinfo,
+      },
+    ];
+
+  console.log("--- effective configuration ---");
+  for (const f of fields) {
+    const source = f.fromCli
+      ? "CLI"
+      : f.cfg !== undefined
+        ? "config"
+        : "default";
+    console.log(`  ${f.key}: ${JSON.stringify(f.effective)} (${source})`);
   }
 }
 
