@@ -383,7 +383,7 @@ npx llmtest wordsgen --number 500 > ~/llm-words.json
 # 2. Set it as the default wordlist
 npx llmtest config set wordlist-file ~/llm-words.json
 
-# 3. Run tests -- the wordlist is loaded automatically
+# 3. Wordlist is loaded automatically
 npx llmtest --seed 42 --no-answer
 ```
 
