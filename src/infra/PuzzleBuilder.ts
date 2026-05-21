@@ -187,8 +187,8 @@ export class Puzzle implements ILLMTest {
     let str = "";
     const writerFunc = (...outs: string[]) => {
       outs.forEach((out) => (str += out));
-      str += '\n';
-    }
+      str += "\n";
+    };
     this.print(result, writerFunc);
     return str;
   }

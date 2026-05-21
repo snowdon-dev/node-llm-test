@@ -21,7 +21,7 @@ import { RotN } from "./rules/rotn.js";
 
 export class AssociativityLevelFactory implements IAssociativityLevelFactory {
   private readonly startRules: TextMutationRule[] = [];
-  private rotNShift: number | null = null;
+  private readonly rotNShift: number | null = null;
 
   constructor(
     private readonly options: IAssociativityLevelFactoryOptions = {
@@ -30,12 +30,12 @@ export class AssociativityLevelFactory implements IAssociativityLevelFactory {
     startRuleTypes: AssociativityLevelExtraType[],
     private readonly random: IRandom,
   ) {
-    startRuleTypes.forEach((type) => {
-      if (type === "ROTN") {
+    for (let i = 0; i < startRuleTypes.length; i++) {
+      if (startRuleTypes[i] === "ROTN") {
         this.rotNShift = generateRotNShift(() => this.random.rand(25));
         this.startRules.push(new RotN(this.rotNShift));
       }
-    });
+    }
   }
 
   create(type: AllTypes, random: IRandom): IAssociativityLevel {
