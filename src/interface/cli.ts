@@ -638,12 +638,8 @@ async function readWordList(
       } else {
         englishWords = fileContent.split(/\s+/).filter(Boolean);
       }
-  
-      englishWords = getRandomSelection(
-        englishWords,
-        number,
-        seedToUse,
-      );
+
+      englishWords = getRandomSelection(englishWords, number, seedToUse);
 
       if (englishWords.length === 0) {
         console.error(
