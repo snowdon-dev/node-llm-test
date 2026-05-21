@@ -608,14 +608,16 @@ async function readWordList(
   wordlistFile?: string,
 ): Promise<string[]> {
   let englishWords: string[];
+  if (number === 0) return Promise.resolve([]);
   if (wordlistFile) {
     try {
       const fileExtension = extname(wordlistFile).toLowerCase();
       let fileContent = readFileSync(wordlistFile, "utf-8");
+      console.log(fileContent);
 
       if (fileExtension === ".json") {
+        const jsonData = JSON.parse(fileContent);
         try {
-          const jsonData = JSON.parse(fileContent);
           if (
             Array.isArray(jsonData) &&
             jsonData.every((item) => typeof item === "string")
@@ -634,12 +636,14 @@ async function readWordList(
           process.exit(1);
         }
       } else {
-        englishWords = getRandomSelection(
-          fileContent.split(/\s+/).filter(Boolean),
-          number,
-          seedToUse,
-        );
+        englishWords = fileContent.split(/\s+/).filter(Boolean);
       }
+  
+      englishWords = getRandomSelection(
+        englishWords,
+        number,
+        seedToUse,
+      );
 
       if (englishWords.length === 0) {
         console.error(
