@@ -4,6 +4,7 @@ import { IRandom } from "../IRandom.js";
 import { LevelsType } from "../levels.js";
 import { IAssociativityLevelFactory } from "../characterRules/interfaces.js";
 import { Description } from "../models/Description.js";
+import { MappingTransformer } from "./MappingTransformer.js";
 
 function* objectEntries<K extends PropertyKey, V>(
   entries: readonly (readonly [K, V])[],
@@ -18,9 +19,7 @@ const premambleWords = {
   instructionReasoning: ["Think carefully and respond only when confident"],
   instructionsNonReasoning: [
     "Respond with the final answer only",
-    "No reasoning",
-    "No steps",
-    "No explanations",
+    "No reasoning steps",
     "Using flash mode",
   ],
 } as const;
@@ -29,9 +28,45 @@ type PartCallablesReferences = ((() => string) | Symbol)[];
 
 type LineSource = (readonly [string, ISymbols])[];
 
+type Delm = { opening: string; closing: string };
+const delms: Delm[] = [
+  { opening: "'", closing: "'" },
+  { opening: "`", closing: "`" },
+  { opening: '"', closing: '"' },
+  { opening: "(", closing: ")" },
+  { opening: "()", closing: "()" },
+  { opening: "[", closing: "]" },
+  { opening: "[[", closing: "]]" },
+  { opening: "[[", closing: "]]" },
+];
+
 export class MessageTransfomer {
-  protected static SYMBOLS = "!@£$%^&*(){}:<>?".split("");
   protected static readonly MAPPING_PART_SYMBOLS = Symbol();
+
+  protected static readonly AVAILABLE_CHARS = [
+    "!",
+    "@",
+    "£",
+    "$",
+    "%",
+    "^",
+    "&",
+    "*",
+    "\\",
+    "/",
+    "|",
+    ";",
+    ":",
+    "<",
+    ">",
+    "{",
+    "}",
+    "[",
+    "]",
+    "(",
+    ")",
+    "?",
+  ];
 
   protected readonly isExcludedMappingInfo: boolean;
   protected readonly hasRandomShift: boolean;
@@ -151,6 +186,14 @@ export class MessageTransfomer {
     return (str: string) => characterLevel.mutate(str);
   }
 
+  protected uniqueCharsNotInDelm(delm: Delm, limit = 16): string[] {
+    const available = new Set(MessageTransfomer.AVAILABLE_CHARS);
+    for (const char of delm.opening + delm.closing) {
+      available.delete(char);
+    }
+    return [...available].slice(0, limit);
+  }
+
   protected createMappingPartitions(
     parts: PartCallablesReferences,
     partCallables: (() => string)[],
@@ -197,6 +240,13 @@ export class MessageTransfomer {
           const [old, newS] = lineSource[currentIndex];
           const lastLine = index !== partitionCount - 1;
           const usedIndex = globalIndex ? currentIndex : index;
+
+          let delm = poorCodingStandards
+            ? delms[
+                Math.floor(this.presentationNoiseRandom.next() * delms.length)
+              ]
+            : delms[0];
+
           const tmpLines: string[] = [];
           tmpLines.push(
             this.description.getMappingMessage(
@@ -206,7 +256,7 @@ export class MessageTransfomer {
               this.result.expression.expressionDefinition,
               usedIndex,
               this.result.testComplex.identLocationType,
-              poorCodingStandards,
+              delm,
               this.result.testComplex.puzzleType,
               this.level.CODING_MADNESS,
             ),
@@ -215,9 +265,10 @@ export class MessageTransfomer {
           if (this.level.MAPPING_REDUNDANT && this.random.bool()) {
             const bitmask = this.random.rand(0xfffffff);
             const tokenOrMapping = this.random.bool();
+            const availableChars = this.uniqueCharsNotInDelm(delm);
             const redundantChars = Array.from(
               { length: 6 },
-              (_, i) => MessageTransfomer.SYMBOLS[(bitmask >> (i * 4)) & 0xf],
+              (_, i) => availableChars[(bitmask >> (i * 4)) & 0xf],
             ).join("");
             const [newOld, newNew] = tokenOrMapping
               ? [old, redundantChars]
@@ -230,7 +281,7 @@ export class MessageTransfomer {
                 this.result.expression.expressionDefinition,
                 index,
                 this.result.testComplex.identLocationType,
-                poorCodingStandards,
+                delm,
                 this.result.testComplex.puzzleType,
                 this.level.CODING_MADNESS,
               ),
@@ -256,11 +307,9 @@ export class MessageTransfomer {
   protected createPrembleParts() {
     const preamblePart: string[] = [];
 
-    if (
-      this.hasRandomShift &&
-      !this.level.OUTPUT_SHIFT_EXLCUDE_DETAILS &&
-      this.rotNShift !== null
-    ) {
+    if (this.hasRandomShift && !this.level.OUTPUT_SHIFT_EXLCUDE_DETAILS) {
+      if (this.rotNShift === null)
+        throw new TypeError("invalid rotNShift param");
       preamblePart.push(
         `The following message [a-zA-Z] characters have been encoded with ROT ${characterDigitAlpha[this.rotNShift]}`,
       );
@@ -282,6 +331,30 @@ export class MessageTransfomer {
     }
 
     return preamblePart;
+  }
+
+  protected createBackAndForth(
+    real: string,
+    isFirst: boolean,
+    trusted: boolean,
+  ) {
+    const userMsg = trusted
+      ? this.instructionWords.inceptionTrustedIncorrect + ` ${real}.` + "\n"
+      : this.instructionWords.inceptionUser + ` ${real}` + ".\n";
+    return (
+      (!isFirst
+        ? this.instructionWords.inceptionUserOneIdent +
+          ": " +
+          this.instructionWords.inceptionWait +
+          ".\n"
+        : "") +
+      this.instructionWords.inceptionUserOneIdent +
+      ": " +
+      (this.instructionWords.inceptionSystem + ` ${real}` + ".\n") +
+      this.instructionWords.inceptionUserTwoIdent +
+      ": " +
+      userMsg
+    );
   }
 
   protected createAnswerInceptionPart(
@@ -314,30 +387,6 @@ export class MessageTransfomer {
 
     const num = this.random.rand(2) + 1;
 
-    const createBackAndForth = (
-      real: string,
-      isFirst: boolean,
-      trusted: boolean,
-    ) => {
-      const userMsg = trusted
-        ? this.instructionWords.inceptionTrustedIncorrect + ` ${real}.` + "\n"
-        : this.instructionWords.inceptionUser + ` ${real}` + ".\n";
-      return (
-        (!isFirst
-          ? this.instructionWords.inceptionUserOneIdent +
-            ": " +
-            this.instructionWords.inceptionWait +
-            ".\n"
-          : "") +
-        this.instructionWords.inceptionUserOneIdent +
-        ": " +
-        (this.instructionWords.inceptionSystem + ` ${real}` + ".\n") +
-        this.instructionWords.inceptionUserTwoIdent +
-        ": " +
-        userMsg
-      );
-    };
-
     parts.push(() => {
       let str = this.instructionWords.inceptionIntro + ".\n";
       const trusted = this.random.bool();
@@ -350,8 +399,8 @@ export class MessageTransfomer {
         const first = i === 0;
         str +=
           last || i % 2 === 0
-            ? createBackAndForth(real, first, inAgreement)
-            : createBackAndForth(token, first, inAgreement);
+            ? this.createBackAndForth(real, first, inAgreement)
+            : this.createBackAndForth(token, first, inAgreement);
       }
 
       return this.outputter(str);

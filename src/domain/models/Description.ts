@@ -11,16 +11,6 @@ const computeMathExpression = (n: number, d: number) =>
   Math.floor((n * 7) / d) % 2;
 
 type Delm = { opening: string; closing: string };
-const delms: Delm[] = [
-  { opening: "'", closing: "'" },
-  { opening: "`", closing: "`" },
-  { opening: '"', closing: '"' },
-  { opening: "(", closing: ")" },
-  { opening: "()", closing: "()" },
-  { opening: "[", closing: "]" },
-  { opening: "[[", closing: "]]" },
-  { opening: "[[", closing: "]]" },
-];
 
 /** TODO: bias towards the end of the string
  */
@@ -73,14 +63,11 @@ export class Description {
     expressionDefinition: ExpressionPart[],
     i: number,
     identLocation: number,
-    poorCodingStandards: boolean,
+    delm: Delm,
     expressionChange: false | "reverse" | "order",
     coding_madness: boolean,
   ): string {
-    let { opening, closing } = poorCodingStandards
-      ? delms[Math.floor(this.presentationNoiseRandom.next() * delms.length)]
-      : delms[0];
-
+    const { opening, closing } = delm;
     if (coding_madness) {
       const nl = Math.floor(newS.length / 2);
       const ol = Math.floor(oldS.length / 2);

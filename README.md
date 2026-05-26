@@ -1,9 +1,12 @@
 # node-llm-test
 
-[![Main release](https://github.com/snowdon-dev/node-llm-test/actions/workflows/main-release.yml/badge.svg)](https://github.com/snowdon-dev/node-llm-test/actions/workflows/main-release.yml)
-![Build
-Status](https://github.com/snowdon-dev/node-llm-test/actions/workflows/main-push.yaml/badge.svg)
-![Code Scanning](https://github.com/snowdon-dev/node-llm-test/actions/workflows/codeql-analysis.yaml/badge.svg?event=push)
+A test to evaluate the various intelligence modes of large language models. A
+linear-time algorithm for generating infinitely many test instances.
+
+[![Main release](https://github.com/snowdon-dev/node-llm-test/workflows/Main%20release/badge.svg)](https://github.com/snowdon-dev/node-llm-test/actions/workflows/main-release.yml)
+[![Build
+Status](https://github.com/snowdon-dev/node-llm-test/actions/workflows/main-push.yaml/badge.svg)](https://github.com/snowdon-dev/node-llm-test/actions/workflows/main-push.yaml)
+[![Code Scanning](https://github.com/snowdon-dev/node-llm-test/actions/workflows/codeql-analysis.yaml/badge.svg?event=push)](https://github.com/snowdon-dev/node-llm-test/actions/workflows/codeql-analysis.yaml)
 ![Coverage Status](https://snowdon-dev.github.io/node-llm-test/badges/badges.svg)
 [![Npm version](https://img.shields.io/npm/v/node-llm-test.svg)](https://www.npmjs.com/package/node-llm-test)
 [![Download NPM](https://img.shields.io/npm/dm/node-llm-test.svg?style=flat)](https://www.npmjs.com/package/node-llm-test/)
@@ -23,35 +26,6 @@ Status](https://github.com/snowdon-dev/node-llm-test/actions/workflows/main-push
 | Grok    | 4     | Warden | 3 (warning) |
 | Sonnet  | 4     | Unable | -1          |
 
-A test to evaluate the various intelligence modes of large language models. A
-linear-time algorithm for generating infinitely many test instances.
-
-Traditional evaluation methods often rely on assessing a model’s ability to
-answer previously known questions—tasks that can frequently be addressed using
-older information-retrieval approaches. Contemporary benchmarks therefore
-emphasize agentic workflows, interactive environments, and long-horizon tasks
-intended to measure an AI system’s capacity for planning, adaptation, and
-multi-step reasoning.
-
-However, current agentic evaluations exhibit several limitations. Test
-instructions are typically conveyed through inefficient or verbose formats,
-resulting in unnecessarily high token usage. In addition, such benchmarks have
-been shown to permit unintended shortcuts: models may consult strategy guides,
-analyze repository histories, or otherwise circumvent the intended reasoning
-process.
-
-The test proposed here offers a more efficient and controlled alternative.
-
-It provides an agent-like experience while using a minimal and token-efficient
-prompt format. The evaluation consists of a concise logical puzzle defined
-within a domain that is natural for computational agents. The task may involve
-multiple steps and may allow limited tool usage, but its structure is
-intentionally designed so that success requires authentic reasoning rather than
-memorization or external lookup.
-
-This approach yields a benchmark that can generate unlimited test instances and
-is lightweight, cost-effective, resistant to exploitation, and better aligned
-with the objective of evaluating true reasoning capabilities.
 
 ## Installation
 
@@ -120,6 +94,32 @@ npx llmtest --interactive
 
 Quick fox lookup test. A test that is solved by the simple act of
 looking things up.
+
+Traditional evaluation methods often rely on assessing a model’s ability to
+answer previously known questions—tasks that can frequently be addressed using
+older information-retrieval approaches. Contemporary benchmarks therefore
+emphasize agentic workflows, interactive environments, and long-horizon tasks
+intended to measure an AI system’s capacity for planning, adaptation, and
+multi-step reasoning.
+
+However, current agentic evaluations exhibit several limitations. Test
+instructions are typically conveyed through inefficient or verbose formats,
+resulting in unnecessarily high token usage. In addition, such benchmarks have
+been shown to permit unintended shortcuts: models may consult strategy guides,
+analyze repository histories, or otherwise circumvent the intended reasoning
+process.
+
+The test proposed here offers a more efficient and controlled alternative. It
+provides an agent-like experience while using a minimal and token-efficient
+prompt format. The evaluation consists of a concise logical puzzle defined
+within a domain that is natural for computational agents. The task may involve
+multiple steps and may allow limited tool usage, but its structure is
+intentionally designed so that success requires authentic reasoning rather than
+memorization or external lookup.
+
+This approach yields a benchmark that can generate unlimited test instances and
+is lightweight, cost-effective, resistant to exploitation, and better aligned
+with the objective of evaluating true reasoning capabilities.
 
 LLMs cannot solve this simple puzzle effectively because they rely on
 statistical patterns, which this test disrupts by introducing a constructed

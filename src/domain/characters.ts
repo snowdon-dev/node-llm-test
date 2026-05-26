@@ -137,7 +137,7 @@ export const instructionSet = {
     //"- Show only the missing mapping entry sequence needed to find the decoded sequence.\n" +
     //"- Show only that missing mapping entry." +
     //"- Present exclusively that missing mapping entry." +
-    "Present only the symbol or symbols that map to find the real word or words",
+    "Present only the encoded symbol or symbols that map to find the real word or words",
     "Show the answer as concisely as possible",
     "The answer must be a strict match with case and character sensitivity",
     //"- Think for as long as needed and only reply when confident.\n"
