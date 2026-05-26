@@ -4,7 +4,6 @@ import { IRandom } from "../IRandom.js";
 import { LevelsType } from "../levels.js";
 import { IAssociativityLevelFactory } from "../characterRules/interfaces.js";
 import { Description } from "../models/Description.js";
-import { MappingTransformer } from "./MappingTransformer.js";
 
 function* objectEntries<K extends PropertyKey, V>(
   entries: readonly (readonly [K, V])[],
